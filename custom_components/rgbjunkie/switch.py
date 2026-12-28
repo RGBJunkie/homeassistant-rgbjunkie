@@ -17,6 +17,20 @@ from .coordinator import RgbjunkieCoordinator
 PARALLEL_UPDATES = 0
 
 
+def _hud_device_info(
+    coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
+) -> DeviceInfo:
+    info = DeviceInfo(
+        identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
+        name=coordinator.hud_name,
+        manufacturer="RGBJunkie",
+        model="Turzx Monitor HUD",
+    )
+    if coordinator.desk_present:
+        info["via_device"] = (DOMAIN, entry.entry_id)
+    return info
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RgbjunkieConfigEntry,
@@ -27,7 +41,7 @@ async def async_setup_entry(
 
     def _sync() -> None:
         entities: list[SwitchEntity] = []
-        if "paused" not in known:
+        if coordinator.lights_available and "paused" not in known:
             known.add("paused")
             entities.append(PausedSwitch(coordinator, entry))
         if coordinator.hud_available and "hud_monitoring" not in known:
@@ -59,6 +73,10 @@ class PausedSwitch(CoordinatorEntity[RgbjunkieCoordinator], SwitchEntity):
         )
         self._update_from_coordinator()
 
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.lights_available
+
     @callback
     def _handle_coordinator_update(self) -> None:
         self._update_from_coordinator()
@@ -89,13 +107,7 @@ class HudMonitoringSwitch(CoordinatorEntity[RgbjunkieCoordinator], SwitchEntity)
         super().__init__(coordinator)
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_hud_monitoring"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
-            name=coordinator.hud_name,
-            manufacturer="RGBJunkie",
-            model="Turzx Monitor HUD",
-            via_device=(DOMAIN, entry.entry_id),
-        )
+        self._attr_device_info = _hud_device_info(coordinator, entry)
         self._update_from_coordinator()
 
     @property

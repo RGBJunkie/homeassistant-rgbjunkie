@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to Lights3D",
-        "description": "Enable the Home Assistant bridge in Lights3D (Settings → Remote), then enter this PC's address and token.",
+        "title": "Connect to RGBJunkie",
+        "description": "Enter this PC's address. Add the Lights3D port and token if the Home Assistant bridge is on (Settings → Remote). Leave the token empty to set up Turzx Monitor HUD only.",
         "data": {
           "host": "Host",
           "port": "Port",
@@ -20,8 +20,8 @@
         }
       },
       "reconfigure": {
-        "title": "Reconfigure Lights3D",
-        "description": "Update the PC address, port, or token for this desk.",
+        "title": "Reconfigure RGBJunkie",
+        "description": "Update the PC address. Lights3D port and token are only needed for desk control. Leave the token empty if this PC only runs HUD.",
         "data": {
           "host": "Host",
           "port": "Port",
@@ -30,11 +30,11 @@
       }
     },
     "error": {
-      "cannot_connect": "Could not reach Lights3D. Is the bridge on, and is the host/port right?",
+      "cannot_connect": "Could not reach Lights3D or HUD. Check the host, Lights3D bridge, and that HUD is running.",
       "invalid_auth": "Token was rejected. Copy a fresh token from Lights3D Settings → Remote."
     },
     "abort": {
-      "already_configured": "This Lights3D bridge is already configured.",
+      "already_configured": "This PC is already configured.",
       "reauth_successful": "Reauthenticated successfully.",
       "reconfigure_successful": "Reconfigured successfully.",
       "reauth_failed": "Could not find the integration entry to reauthenticate.",

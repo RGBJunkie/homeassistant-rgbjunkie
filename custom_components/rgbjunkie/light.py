@@ -18,6 +18,20 @@ from .hud_api import HudApiError
 PARALLEL_UPDATES = 0
 
 
+def _hud_device_info(
+    coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
+) -> DeviceInfo:
+    info = DeviceInfo(
+        identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
+        name=coordinator.hud_name,
+        manufacturer="RGBJunkie",
+        model="Turzx Monitor HUD",
+    )
+    if coordinator.desk_present:
+        info["via_device"] = (DOMAIN, entry.entry_id)
+    return info
+
+
 def _ha_brightness_to_percent(brightness: int) -> int:
     return max(0, min(100, round(int(brightness) * 100 / 255)))
 
@@ -37,7 +51,7 @@ async def async_setup_entry(
     def _sync() -> None:
         nonlocal known
         entities: list[LightEntity] = []
-        if "desk" not in known:
+        if coordinator.lights_available and "desk" not in known:
             known.add("desk")
             entities.append(DeskLight(coordinator, entry))
         if coordinator.hud_available and "hud" not in known:
@@ -78,6 +92,10 @@ class DeskLight(CoordinatorEntity[RgbjunkieCoordinator], LightEntity):
             model="Lights3D Desk",
         )
         self._update_from_coordinator()
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.lights_available
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -148,6 +166,10 @@ class DeviceLight(CoordinatorEntity[RgbjunkieCoordinator], LightEntity):
         self._attr_unique_id = f"{entry.entry_id}_{device_id}_light"
         self._update_from_coordinator()
 
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.lights_available
+
     def _row(self) -> dict[str, Any]:
         for row in self.coordinator.devices:
             if str(row.get("id") or "") == self._device_id:
@@ -212,13 +234,7 @@ class HudLight(CoordinatorEntity[RgbjunkieCoordinator], LightEntity):
         self._entry = entry
         self._last_on_percent = 100
         self._attr_unique_id = f"{entry.entry_id}_hud_light"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
-            name=coordinator.hud_name,
-            manufacturer="RGBJunkie",
-            model="Turzx Monitor HUD",
-            via_device=(DOMAIN, entry.entry_id),
-        )
+        self._attr_device_info = _hud_device_info(coordinator, entry)
         self._update_from_coordinator()
 
     @property
@@ -236,13 +252,7 @@ class HudLight(CoordinatorEntity[RgbjunkieCoordinator], LightEntity):
         self._attr_brightness = (
             _percent_to_ha_brightness(self._last_on_percent) if monitoring else None
         )
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{self._entry.entry_id}:hud")},
-            name=self.coordinator.hud_name,
-            manufacturer="RGBJunkie",
-            model="Turzx Monitor HUD",
-            via_device=(DOMAIN, self._entry.entry_id),
-        )
+        self._attr_device_info = _hud_device_info(self.coordinator, self._entry)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         api = self.coordinator.hud_api

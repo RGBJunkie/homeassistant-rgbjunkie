@@ -15,6 +15,20 @@ from .coordinator import RgbjunkieCoordinator
 PARALLEL_UPDATES = 0
 
 
+def _hud_device_info(
+    coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
+) -> DeviceInfo:
+    info = DeviceInfo(
+        identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
+        name=coordinator.hud_name,
+        manufacturer="RGBJunkie",
+        model="Turzx Monitor HUD",
+    )
+    if coordinator.desk_present:
+        info["via_device"] = (DOMAIN, entry.entry_id)
+    return info
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RgbjunkieConfigEntry,
@@ -25,7 +39,7 @@ async def async_setup_entry(
 
     def _sync() -> None:
         entities: list[ButtonEntity] = []
-        if "desk_buttons" not in known:
+        if coordinator.lights_available and "desk_buttons" not in known:
             known.add("desk_buttons")
             entities.extend(
                 [
@@ -120,11 +134,18 @@ class StepButton(CoordinatorEntity[RgbjunkieCoordinator], ButtonEntity):
             model="Lights3D Desk",
         )
 
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.lights_available
+
     async def async_press(self) -> None:
+        api = self.coordinator.api
+        if api is None:
+            return
         if self._effect:
-            await self.coordinator.api.effect_step(self._previous)
+            await api.effect_step(self._previous)
         else:
-            await self.coordinator.api.scene_step(self._previous)
+            await api.scene_step(self._previous)
         await self.coordinator.async_request_refresh()
 
 
@@ -145,13 +166,7 @@ class HudStepButton(CoordinatorEntity[RgbjunkieCoordinator], ButtonEntity):
         self._theme = theme
         self._attr_name = name
         self._attr_unique_id = f"{entry.entry_id}_{key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
-            name=coordinator.hud_name,
-            manufacturer="RGBJunkie",
-            model="Turzx Monitor HUD",
-            via_device=(DOMAIN, entry.entry_id),
-        )
+        self._attr_device_info = _hud_device_info(coordinator, entry)
 
     @property
     def available(self) -> bool:

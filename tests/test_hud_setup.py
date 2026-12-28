@@ -138,3 +138,65 @@ async def test_lights_setup_when_hud_is_down(
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_hud_setup_when_lights_are_down(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    aioclient_mock.get(
+        "http://127.0.0.1:14224/ha/status",
+        exc=aiohttp.ClientConnectionError("lights down"),
+    )
+    _mock_hud(aioclient_mock)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="RGBJunkie HUD",
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 14224, CONF_TOKEN: "secret"},
+        unique_id="127.0.0.1:14224",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    hud_light = hass.states.get("light.rgbjunkie_hud")
+    assert hud_light is not None
+    assert hud_light.state == "on"
+    assert hass.states.get("select.rgbjunkie_hud_theme") is not None
+    assert hass.states.get("switch.rgbjunkie_hud_monitoring") is not None
+    assert hass.states.get("light.rgbjunkie_desk") is None
+    assert hass.states.get("light.the_beast") is None
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_hud_only_setup_without_token(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    _mock_hud(aioclient_mock)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="RGBJunkie HUD",
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 14224, CONF_TOKEN: ""},
+        unique_id="127.0.0.1:14222",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    hud_light = hass.states.get("light.rgbjunkie_hud")
+    assert hud_light is not None
+    assert hud_light.state == "on"
+    theme = hass.states.get("select.rgbjunkie_hud_theme")
+    assert theme is not None
+    assert theme.state == "Rogue"
+    scene = hass.states.get("select.rgbjunkie_hud_scene")
+    assert scene is not None
+    assert scene.state == "Desk Scene"
+    monitoring = hass.states.get("switch.rgbjunkie_hud_monitoring")
+    assert monitoring is not None
+    assert monitoring.state == "on"
+    assert hass.states.get("light.rgbjunkie_desk") is None
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
