@@ -1,4 +1,4 @@
-"""Config flow for RGBJunkie Lights3D."""
+"""Config flow for RGBJunkie."""
 
 from __future__ import annotations
 

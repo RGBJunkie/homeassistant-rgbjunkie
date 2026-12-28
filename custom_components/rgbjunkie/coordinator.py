@@ -1,4 +1,4 @@
-"""Data update coordinator for RGBJunkie Lights3D."""
+"""Data update coordinator for RGBJunkie."""
 
 from __future__ import annotations
 

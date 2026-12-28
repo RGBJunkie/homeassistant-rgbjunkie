@@ -1,4 +1,4 @@
-"""Diagnostics for RGBJunkie Lights3D."""
+"""Diagnostics for RGBJunkie."""
 
 from __future__ import annotations
 

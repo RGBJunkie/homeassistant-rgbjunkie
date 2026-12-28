@@ -1,4 +1,4 @@
-# RGBJunkie Lights3D for Home Assistant
+# RGBJunkie for Home Assistant
 
 Control [RGBJunkie Lights3D](https://github.com/RGBJunkie/RGBJunkie-Layout3D) from Home Assistant over your LAN.
 
@@ -24,9 +24,9 @@ Lights3D keeps owning USB. This integration only talks to the token-gated bridge
 
 1. HACS → Integrations → ⋮ → **Custom repositories**
 2. Add `https://github.com/RGBJunkie/homeassistant-rgbjunkie` as category **Integration**
-3. Install **RGBJunkie Lights3D**
+3. Install **RGBJunkie**
 4. Restart Home Assistant
-5. **Settings → Devices & services → Add integration → RGBJunkie Lights3D**
+5. **Settings → Devices & services → Add integration → RGBJunkie**
 6. Enter the PC’s LAN IP, port `14224`, and the token from Lights3D
 
 Or use the My Home Assistant button above after the integration is installed.

@@ -1,4 +1,4 @@
-"""Constants for the RGBJunkie Lights3D Home Assistant integration."""
+"""Constants for the RGBJunkie Home Assistant integration."""
 
 from homeassistant.const import Platform
 
