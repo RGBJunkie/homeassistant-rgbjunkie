@@ -1,12 +1,12 @@
 # Home Assistant + RGBJunkie
 
-Control your desk and Turzx Monitor HUD from Home Assistant. Lights3D owns the USB lighting devices. HA talks to a small LAN bridge on the PC running Lights3D, and to HUD’s companion API when RGBJunkie HUD is running.
+Control your desk and RGBJunkie HUD from Home Assistant. Lights3D owns the USB lighting devices. HA talks to a small LAN bridge on the PC running Lights3D, and to HUD’s companion API when RGBJunkie HUD is running.
 
 ## What you get
 
 - **Desk blob**: one device for the whole desktop (on/off, brightness, scene, desk effect, pause, next/previous buttons, health sensors).
 - **Each device**: one HA device per online controller, with brightness and an effect select (including **Use desk effect**).
-- **HUD (Turzx Monitor)**: when RGBJunkie HUD is running, one HA device for the HUD plus each connected panel. Controls monitoring, brightness, theme, and scene.
+- **RGBJunkie HUD**: when it is running, one HA device for the HUD plus each connected panel. Controls monitoring, brightness, theme, and scene.
 
 HUD can be set up without Lights3D. Lights3D can be set up without HUD. If both are configured and one later goes away, the other keeps working.
 

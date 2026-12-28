@@ -1,4 +1,4 @@
-"""HTTP client for the RGBJunkie HUD (Turzx Monitor) companion API."""
+"""HTTP client for the RGBJunkie HUD companion API."""
 
 from __future__ import annotations
 

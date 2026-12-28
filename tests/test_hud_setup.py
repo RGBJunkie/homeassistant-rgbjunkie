@@ -1,4 +1,4 @@
-"""Home Assistant setup exposes Turzx Monitor HUD entities."""
+"""Home Assistant setup exposes RGBJunkie HUD entities."""
 
 from __future__ import annotations
 

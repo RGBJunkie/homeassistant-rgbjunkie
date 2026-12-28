@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to RGBJunkie",
-        "description": "Enter this PC's address. Add the Lights3D port and token if the Home Assistant bridge is on (Settings → Remote). Leave the token empty to set up Turzx Monitor HUD only.",
+        "description": "Enter this PC's address. Add the Lights3D port and token if the Home Assistant bridge is on (Settings → Remote). Leave the token empty to set up RGBJunkie HUD only.",
         "data": {
           "host": "Host",
           "port": "Port",

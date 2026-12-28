@@ -24,7 +24,7 @@ def _hud_device_info(
         identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
         name=coordinator.hud_name,
         manufacturer="RGBJunkie",
-        model="Turzx Monitor HUD",
+        model="RGBJunkie HUD",
     )
     if coordinator.desk_present:
         info["via_device"] = (DOMAIN, entry.entry_id)

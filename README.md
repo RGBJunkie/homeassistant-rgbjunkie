@@ -1,6 +1,6 @@
 # RGBJunkie for Home Assistant
 
-Control [RGBJunkie Lights3D](https://github.com/RGBJunkie/RGBJunkie-Layout3D) and Turzx Monitor HUD from Home Assistant over your LAN.
+Control [RGBJunkie Lights3D](https://github.com/RGBJunkie/RGBJunkie-Layout3D) and RGBJunkie HUD from Home Assistant over your LAN.
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![Validate](https://github.com/RGBJunkie/homeassistant-rgbjunkie/actions/workflows/validate.yml/badge.svg)](https://github.com/RGBJunkie/homeassistant-rgbjunkie/actions/workflows/validate.yml)
@@ -12,7 +12,7 @@ Lights3D keeps owning USB. This integration talks to the token-gated Lights3D br
 
 - **The whole desk** as one device: on/off, brightness, scene, desk effect, pause, next/previous, health sensors
 - **Each controller** as its own device: brightness + effect (including **Use desk effect**)
-- **Turzx Monitor HUD** when RGBJunkie HUD is running: panel on/off, brightness, theme, scene, monitoring, next/previous, panel restart
+- **RGBJunkie HUD** when it is running: panel on/off, brightness, theme, scene, monitoring, next/previous, panel restart
 
 HUD works on its own. Lights3D is optional when HUD is running, and HUD is optional when Lights3D is running.
 
@@ -57,7 +57,7 @@ Leave the bridge off when you are not using Home Assistant.
 | --- | --- |
 | Desk | Light (on/off + brightness), Scene select, Effect select, Paused switch, Next/Previous effect & scene, Devices online/total, Effect FPS |
 | Each device | Brightness light, Effect select |
-| HUD (Turzx Monitor) | Light (monitoring + brightness), Theme select, Scene select, Monitoring switch, Next/Previous theme & scene, Theme/Scene/Monitoring/Panels online sensors, Restart panel |
+| RGBJunkie HUD | Light (monitoring + brightness), Theme select, Scene select, Monitoring switch, Next/Previous theme & scene, Theme/Scene/Monitoring/Panels online sensors, Restart panel |
 
 State refreshes about every 2 seconds. Scene and effect lists come from Lights3D’s catalogs.
 

@@ -25,7 +25,7 @@ def _hud_device_info(
         identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
         name=coordinator.hud_name,
         manufacturer="RGBJunkie",
-        model="Turzx Monitor HUD",
+        model="RGBJunkie HUD",
     )
     if coordinator.desk_present:
         info["via_device"] = (DOMAIN, entry.entry_id)
@@ -220,7 +220,7 @@ class DeviceLight(CoordinatorEntity[RgbjunkieCoordinator], LightEntity):
 
 
 class HudLight(CoordinatorEntity[RgbjunkieCoordinator], LightEntity):
-    """Turzx Monitor HUD: monitoring on/off + brightness."""
+    """RGBJunkie HUD: monitoring on/off + brightness."""
 
     _attr_has_entity_name = True
     _attr_name = None
