@@ -60,4 +60,21 @@ async def async_get_config_entry_diagnostics(
             "scenes": len(coordinator.scenes),
         },
         "devices": devices,
+        "hud": {
+            "available": coordinator.hud_available,
+            "themeName": (coordinator.hud_status or {}).get("themeName"),
+            "sceneName": coordinator.hud_current_scene() or None,
+            "monitoring": (coordinator.hud_status or {}).get("monitoring"),
+            "themes": len(coordinator.hud_themes),
+            "scenes": len(coordinator.hud_scenes),
+            "devices": [
+                {
+                    "id": row.get("id"),
+                    "label": row.get("label"),
+                    "connected": row.get("connected"),
+                }
+                for row in coordinator.hud_devices
+                if isinstance(row, dict)
+            ],
+        },
     }

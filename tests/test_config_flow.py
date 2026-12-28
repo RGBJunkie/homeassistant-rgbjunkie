@@ -24,9 +24,15 @@ async def test_user_flow_success(hass: HomeAssistant) -> None:
     )
     assert result["type"] == FlowResultType.FORM
 
-    with patch(
-        "custom_components.rgbjunkie.config_flow._validate",
-        new=AsyncMock(return_value={"title": "THE_BEAST"}),
+    with (
+        patch(
+            "custom_components.rgbjunkie.config_flow._validate",
+            new=AsyncMock(return_value={"title": "THE_BEAST"}),
+        ),
+        patch(
+            "custom_components.rgbjunkie.async_setup_entry",
+            new=AsyncMock(return_value=True),
+        ),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],

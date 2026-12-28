@@ -6,6 +6,7 @@ Control your desk from Home Assistant. Lights3D owns the USB devices. HA talks t
 
 - **Desk blob**: one device for the whole desktop (on/off, brightness, scene, desk effect, pause, next/previous buttons, health sensors).
 - **Each device**: one HA device per online controller, with brightness and an effect select (including **Use desk effect**).
+- **HUD (Turzx Monitor)**: when RGBJunkie HUD is running, one HA device for the HUD plus each connected panel. Controls monitoring, brightness, theme, and scene.
 
 ## Setup in Lights3D
 
@@ -32,6 +33,7 @@ Manual: copy `custom_components/rgbjunkie` into Home Assistant’s `custom_compo
 - Per-device effects use the same scopes as Controllers / Effects in Lights3D.
 - Do not run another lighting app against the same hardware while Lights3D is driving it.
 - If the token changes, use **Reconfigure** on the integration (or accept the reauth prompt).
+- HUD support uses the HUD companion API on port **14222**. HUD must be running. The companion API listens on the PC; Home Assistant on another host needs that port reachable.
 
 ## Diagnostics
 
