@@ -9,6 +9,7 @@ from urllib.parse import quote
 import aiohttp
 
 from .api import RgbjunkieApiError
+from .const import DEFAULT_HUD_PORT
 
 
 class HudApiError(RgbjunkieApiError):
@@ -126,3 +127,30 @@ class HudApi:
         data = await self._request("POST", "/devices/restart", {"id": device_id})
         if isinstance(data, dict) and data.get("ok") is False:
             raise HudApiError(str(data.get("error") or "restart failed"))
+
+
+def hud_probe_hosts(host: str) -> list[str]:
+    """Hosts to try for the HUD companion API: configured host, then loopback."""
+    hosts = [host]
+    if host not in {"127.0.0.1", "localhost"}:
+        hosts.append("127.0.0.1")
+    return hosts
+
+
+async def async_probe_hud(
+    session: aiohttp.ClientSession, host: str
+) -> tuple[HudApi, dict[str, Any]] | None:
+    """Return a live HUD client, probing the configured host then 127.0.0.1."""
+    host = str(host or "").strip()
+    if not host:
+        return None
+    for candidate in hud_probe_hosts(host):
+        api = HudApi(candidate, DEFAULT_HUD_PORT, session)
+        try:
+            status = await api.get_status()
+        except HudApiError:
+            continue
+        if status.get("alive") is False:
+            continue
+        return api, status
+    return None

@@ -9,7 +9,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import RgbjunkieApi
-from .const import CONF_TOKEN, DOMAIN, PLATFORMS
+from .const import CONF_TOKEN, DEFAULT_PORT, DOMAIN, PLATFORMS
 from .coordinator import RgbjunkieCoordinator
 
 type RgbjunkieConfigEntry = ConfigEntry[RgbjunkieCoordinator]
@@ -23,12 +23,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) -> bool:
     """Set up RGBJunkie from a config entry."""
     session = async_get_clientsession(hass)
-    api = RgbjunkieApi(
-        host=entry.data[CONF_HOST],
-        port=int(entry.data[CONF_PORT]),
-        token=entry.data[CONF_TOKEN],
-        session=session,
-    )
+    token = str(entry.data.get(CONF_TOKEN) or "").strip()
+    api: RgbjunkieApi | None = None
+    if token:
+        api = RgbjunkieApi(
+            host=entry.data[CONF_HOST],
+            port=int(entry.data.get(CONF_PORT) or DEFAULT_PORT),
+            token=token,
+            session=session,
+        )
     coordinator = RgbjunkieCoordinator(hass, api, entry, session=session)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
