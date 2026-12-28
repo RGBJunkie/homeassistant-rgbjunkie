@@ -21,11 +21,11 @@ Leave the bridge off when you are not using Home Assistant. Skip this section if
 
 ## Install the HA integration
 
-Preferred: add this GitHub repo as a HACS custom repository (category **Integration**), install **RGBJunkie Lights3D**, restart, then add the integration.
+Preferred: add this GitHub repo as a HACS custom repository (category **Integration**), install **RGBJunkie**, restart, then add the integration.
 
 Manual: copy `custom_components/rgbjunkie` into Home Assistant’s `custom_components` folder, restart, then add the integration.
 
-1. **Settings → Devices & services → Add integration → RGBJunkie Lights3D**
+1. **Settings → Devices & services → Add integration → RGBJunkie**
 2. Enter host (PC LAN IP). Add port `14224` and the token if you use Lights3D. Leave the token empty for HUD-only.
 
 ## Notes

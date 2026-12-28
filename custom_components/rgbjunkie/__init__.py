@@ -1,4 +1,4 @@
-"""RGBJunkie Lights3D Home Assistant integration."""
+"""RGBJunkie Home Assistant integration."""
 
 from __future__ import annotations
 

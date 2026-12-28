@@ -1,6 +1,6 @@
 {
   "domain": "rgbjunkie",
-  "name": "RGBJunkie Lights3D",
+  "name": "RGBJunkie",
   "categories": ["lighting.led_strips_controllers"],
   "codeowners": ["@RGBJunkie"],
   "config_flow": true,

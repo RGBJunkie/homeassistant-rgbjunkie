@@ -1,4 +1,4 @@
-# RGBJunkie Lights3D for Home Assistant
+# RGBJunkie for Home Assistant
 
 Control [RGBJunkie Lights3D](https://github.com/RGBJunkie/RGBJunkie-Layout3D) and Turzx Monitor HUD from Home Assistant over your LAN.
 
@@ -29,9 +29,9 @@ At least one of Lights3D or HUD must be reachable.
 
 1. HACS → Integrations → ⋮ → **Custom repositories**
 2. Add `https://github.com/RGBJunkie/homeassistant-rgbjunkie` as category **Integration**
-3. Install **RGBJunkie Lights3D**
+3. Install **RGBJunkie**
 4. Restart Home Assistant
-5. **Settings → Devices & services → Add integration → RGBJunkie Lights3D**
+5. **Settings → Devices & services → Add integration → RGBJunkie**
 6. Enter the PC’s LAN IP. Add port `14224` and the Lights3D token if you use desk lighting. Leave the token empty if this PC only runs HUD.
 
 Or use the My Home Assistant button above after the integration is installed.

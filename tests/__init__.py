@@ -1,1 +1,1 @@
-"""Tests for the RGBJunkie Lights3D Home Assistant integration."""
+"""Tests for the RGBJunkie Home Assistant integration."""
