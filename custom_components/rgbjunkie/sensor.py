@@ -16,6 +16,20 @@ from .coordinator import RgbjunkieCoordinator
 PARALLEL_UPDATES = 0
 
 
+def _hud_device_info(
+    coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
+) -> DeviceInfo:
+    info = DeviceInfo(
+        identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
+        name=coordinator.hud_name,
+        manufacturer="RGBJunkie",
+        model="Turzx Monitor HUD",
+    )
+    if coordinator.desk_present:
+        info["via_device"] = (DOMAIN, entry.entry_id)
+    return info
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RgbjunkieConfigEntry,
@@ -26,7 +40,7 @@ async def async_setup_entry(
 
     def _sync() -> None:
         entities: list[SensorEntity] = []
-        if "desk_sensors" not in known:
+        if coordinator.lights_available and "desk_sensors" not in known:
             known.add("desk_sensors")
             entities.extend(
                 [
@@ -93,6 +107,10 @@ class DeskSensor(CoordinatorEntity[RgbjunkieCoordinator], SensorEntity):
         )
         self._update_from_coordinator()
 
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.lights_available
+
     @callback
     def _handle_coordinator_update(self) -> None:
         self._update_from_coordinator()
@@ -119,13 +137,7 @@ class HudSensor(CoordinatorEntity[RgbjunkieCoordinator], SensorEntity):
         self._data_key = data_key
         self._attr_name = name
         self._attr_unique_id = f"{entry.entry_id}_{key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
-            name=coordinator.hud_name,
-            manufacturer="RGBJunkie",
-            model="Turzx Monitor HUD",
-            via_device=(DOMAIN, entry.entry_id),
-        )
+        self._attr_device_info = _hud_device_info(coordinator, entry)
         self._update_from_coordinator()
 
     @property
@@ -159,13 +171,7 @@ class HudPanelsSensor(CoordinatorEntity[RgbjunkieCoordinator], SensorEntity):
     ) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry.entry_id}_hud_panels_online"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
-            name=coordinator.hud_name,
-            manufacturer="RGBJunkie",
-            model="Turzx Monitor HUD",
-            via_device=(DOMAIN, entry.entry_id),
-        )
+        self._attr_device_info = _hud_device_info(coordinator, entry)
         self._update_from_coordinator()
 
     @property

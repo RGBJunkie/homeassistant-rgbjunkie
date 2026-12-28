@@ -44,6 +44,10 @@ async def async_get_config_entry_diagnostics(
             },
             TO_REDACT,
         ),
+        "lights": {
+            "configured": coordinator.lights_configured,
+            "available": coordinator.lights_available,
+        },
         "status": {
             "pcName": data.get("pcName"),
             "lightsOff": data.get("lightsOff"),

@@ -15,6 +15,20 @@ from .coordinator import RgbjunkieCoordinator
 PARALLEL_UPDATES = 0
 
 
+def _hud_device_info(
+    coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
+) -> DeviceInfo:
+    info = DeviceInfo(
+        identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
+        name=coordinator.hud_name,
+        manufacturer="RGBJunkie",
+        model="Turzx Monitor HUD",
+    )
+    if coordinator.desk_present:
+        info["via_device"] = (DOMAIN, entry.entry_id)
+    return info
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: RgbjunkieConfigEntry,
@@ -26,13 +40,14 @@ async def async_setup_entry(
     def _sync() -> None:
         nonlocal known
         entities: list[SelectEntity] = []
-        for key, cls in (
-            ("desk_scene", DeskSceneSelect),
-            ("desk_effect", DeskEffectSelect),
-        ):
-            if key not in known:
-                known.add(key)
-                entities.append(cls(coordinator, entry))
+        if coordinator.lights_available:
+            for key, cls in (
+                ("desk_scene", DeskSceneSelect),
+                ("desk_effect", DeskEffectSelect),
+            ):
+                if key not in known:
+                    known.add(key)
+                    entities.append(cls(coordinator, entry))
         if coordinator.hud_available:
             for key, cls in (
                 ("hud_theme", HudThemeSelect),
@@ -74,6 +89,10 @@ class DeskSceneSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
         )
         self._update_from_coordinator()
 
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.lights_available
+
     @callback
     def _handle_coordinator_update(self) -> None:
         self._update_from_coordinator()
@@ -111,6 +130,10 @@ class DeskEffectSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
         )
         self._update_from_coordinator()
 
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.lights_available
+
     @callback
     def _handle_coordinator_update(self) -> None:
         self._update_from_coordinator()
@@ -145,6 +168,10 @@ class DeviceEffectSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
         self._device_id = device_id
         self._attr_unique_id = f"{entry.entry_id}_{device_id}_effect"
         self._update_from_coordinator()
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.lights_available
 
     def _row(self) -> dict:
         for row in self.coordinator.devices:
@@ -201,13 +228,7 @@ class HudThemeSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
         super().__init__(coordinator)
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_hud_theme"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
-            name=coordinator.hud_name,
-            manufacturer="RGBJunkie",
-            model="Turzx Monitor HUD",
-            via_device=(DOMAIN, entry.entry_id),
-        )
+        self._attr_device_info = _hud_device_info(coordinator, entry)
         self._update_from_coordinator()
 
     @property
@@ -220,6 +241,7 @@ class HudThemeSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
         super()._handle_coordinator_update()
 
     def _update_from_coordinator(self) -> None:
+        self._attr_device_info = _hud_device_info(self.coordinator, self._entry)
         options = self.coordinator.hud_theme_names()
         current = str(self.coordinator.hud_status.get("themeName") or "").strip()
         if current and current not in options:
@@ -246,13 +268,7 @@ class HudSceneSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
         super().__init__(coordinator)
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_hud_scene"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
-            name=coordinator.hud_name,
-            manufacturer="RGBJunkie",
-            model="Turzx Monitor HUD",
-            via_device=(DOMAIN, entry.entry_id),
-        )
+        self._attr_device_info = _hud_device_info(coordinator, entry)
         self._update_from_coordinator()
 
     @property
@@ -265,6 +281,7 @@ class HudSceneSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
         super()._handle_coordinator_update()
 
     def _update_from_coordinator(self) -> None:
+        self._attr_device_info = _hud_device_info(self.coordinator, self._entry)
         options = self.coordinator.hud_scene_names()
         current = self.coordinator.hud_current_scene()
         if current and current not in options:

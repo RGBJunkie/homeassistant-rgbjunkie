@@ -157,3 +157,9 @@ async def test_http_error() -> None:
     api = HudApi("127.0.0.1", 14222, session)
     with pytest.raises(HudApiError):
         await api.get_status()
+
+
+def test_hud_probe_hosts() -> None:
+    hud_probe_hosts = hud_mod.hud_probe_hosts
+    assert hud_probe_hosts("127.0.0.1") == ["127.0.0.1"]
+    assert hud_probe_hosts("192.168.1.10") == ["192.168.1.10", "127.0.0.1"]
