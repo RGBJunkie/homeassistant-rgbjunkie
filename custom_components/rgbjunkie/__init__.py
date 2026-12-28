@@ -29,7 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) ->
         token=entry.data[CONF_TOKEN],
         session=session,
     )
-    coordinator = RgbjunkieCoordinator(hass, api, entry)
+    coordinator = RgbjunkieCoordinator(hass, api, entry, session=session)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

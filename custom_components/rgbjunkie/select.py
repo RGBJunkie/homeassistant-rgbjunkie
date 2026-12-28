@@ -33,6 +33,14 @@ async def async_setup_entry(
             if key not in known:
                 known.add(key)
                 entities.append(cls(coordinator, entry))
+        if coordinator.hud_available:
+            for key, cls in (
+                ("hud_theme", HudThemeSelect),
+                ("hud_scene", HudSceneSelect),
+            ):
+                if key not in known:
+                    known.add(key)
+                    entities.append(cls(coordinator, entry))
         for row in coordinator.devices:
             device_id = str(row.get("id") or "").strip()
             key = f"dev_{device_id}"
@@ -179,4 +187,94 @@ class DeviceEffectSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
                     effect_id = str(row.get("id") or option)
                     break
             await self.coordinator.api.set_device_effect(self._device_id, effect_id)
+        await self.coordinator.async_request_refresh()
+
+
+class HudThemeSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
+    _attr_has_entity_name = True
+    _attr_name = "Theme"
+    _attr_translation_key = "hud_theme"
+
+    def __init__(
+        self, coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
+    ) -> None:
+        super().__init__(coordinator)
+        self._entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_hud_theme"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
+            name=coordinator.hud_name,
+            manufacturer="RGBJunkie",
+            model="Turzx Monitor HUD",
+            via_device=(DOMAIN, entry.entry_id),
+        )
+        self._update_from_coordinator()
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.hud_available
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._update_from_coordinator()
+        super()._handle_coordinator_update()
+
+    def _update_from_coordinator(self) -> None:
+        options = self.coordinator.hud_theme_names()
+        current = str(self.coordinator.hud_status.get("themeName") or "").strip()
+        if current and current not in options:
+            options = [current, *options]
+        self._attr_options = options
+        self._attr_current_option = current if current in options else None
+
+    async def async_select_option(self, option: str) -> None:
+        api = self.coordinator.hud_api
+        if api is None:
+            return
+        await api.apply_theme(option)
+        await self.coordinator.async_request_refresh()
+
+
+class HudSceneSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
+    _attr_has_entity_name = True
+    _attr_name = "Scene"
+    _attr_translation_key = "hud_scene"
+
+    def __init__(
+        self, coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
+    ) -> None:
+        super().__init__(coordinator)
+        self._entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_hud_scene"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
+            name=coordinator.hud_name,
+            manufacturer="RGBJunkie",
+            model="Turzx Monitor HUD",
+            via_device=(DOMAIN, entry.entry_id),
+        )
+        self._update_from_coordinator()
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.hud_available
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._update_from_coordinator()
+        super()._handle_coordinator_update()
+
+    def _update_from_coordinator(self) -> None:
+        options = self.coordinator.hud_scene_names()
+        current = self.coordinator.hud_current_scene()
+        if current and current not in options:
+            options = [current, *options]
+        self._attr_options = options
+        self._attr_current_option = current if current in options else None
+
+    async def async_select_option(self, option: str) -> None:
+        api = self.coordinator.hud_api
+        if api is None:
+            return
+        await api.apply_scene(option)
         await self.coordinator.async_request_refresh()

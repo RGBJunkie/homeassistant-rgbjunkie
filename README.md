@@ -12,6 +12,7 @@ Lights3D keeps owning USB. This integration only talks to the token-gated bridge
 
 - **The whole desk** as one device: on/off, brightness, scene, desk effect, pause, next/previous, health sensors
 - **Each controller** as its own device: brightness + effect (including **Use desk effect**)
+- **Turzx Monitor HUD** when RGBJunkie HUD is running: panel on/off, brightness, theme, scene, monitoring, next/previous, panel restart
 
 ## Requirements
 
@@ -51,8 +52,11 @@ Leave the bridge off when you are not using Home Assistant.
 | --- | --- |
 | Desk | Light (on/off + brightness), Scene select, Effect select, Paused switch, Next/Previous effect & scene, Devices online/total, Effect FPS |
 | Each device | Brightness light, Effect select |
+| HUD (Turzx Monitor) | Light (monitoring + brightness), Theme select, Scene select, Monitoring switch, Next/Previous theme & scene, Theme/Scene/Monitoring/Panels online sensors, Restart panel |
 
 State refreshes about every 2 seconds. Scene and effect lists come from Lights3D’s catalogs.
+
+HUD is RGBJunkie HUD for TURZX / Turing smart screens. Leave HUD running (tray is fine). The integration talks to HUD’s companion API on port **14222**. That API listens on the PC itself; Home Assistant on another machine needs that port reachable. If HUD is closed, desk entities keep working and HUD entities stay unavailable until HUD is back.
 
 ## Troubleshooting
 

@@ -51,11 +51,20 @@
       },
       "device_effect": {
         "name": "Effect"
+      },
+      "hud_theme": {
+        "name": "Theme"
+      },
+      "hud_scene": {
+        "name": "Scene"
       }
     },
     "switch": {
       "paused": {
         "name": "Paused"
+      },
+      "hud_monitoring": {
+        "name": "Monitoring"
       }
     }
   }
