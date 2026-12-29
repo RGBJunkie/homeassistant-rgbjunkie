@@ -13,7 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import RgbjunkieConfigEntry
 from .const import DOMAIN
 from .coordinator import RgbjunkieCoordinator
-from .entity import HudEntity
+from .entity import HudEntity, async_add_grouped
 
 PARALLEL_UPDATES = 0
 
@@ -34,8 +34,7 @@ async def async_setup_entry(
         if coordinator.hud_available and "hud_monitoring" not in known:
             known.add("hud_monitoring")
             entities.append(HudMonitoringSwitch(coordinator, entry, "hud_monitoring"))
-        if entities:
-            async_add_entities(entities)
+        async_add_grouped(entry, async_add_entities, entities)
 
     _sync()
     entry.async_on_unload(coordinator.async_add_listener(_sync))

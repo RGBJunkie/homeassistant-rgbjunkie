@@ -17,6 +17,8 @@ Lights3D and HUD each have a Home Assistant bridge with its own token. One RGBJu
 
 Use Lights3D, HUD, or both. If one is closed, the other keeps working.
 
+The integration page lists devices in two groups, **Lights3D** and **HUD**. You can rename a group. If you delete one while its token is still set, it comes back. Groups need Home Assistant **2025.3** or newer. Older versions show one list.
+
 ## Requirements
 
 - Home Assistant **2024.11** or newer on the same network

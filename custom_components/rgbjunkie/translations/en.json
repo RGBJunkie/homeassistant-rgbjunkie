@@ -49,6 +49,22 @@
       "reauth_failed": "Could not find the integration entry to reauthenticate."
     }
   },
+  "config_subentries": {
+    "lights": {
+      "step": {},
+      "entry_type": "Desk and controllers",
+      "initiate_flow": {
+        "user": "Add Lights3D group"
+      }
+    },
+    "hud": {
+      "step": {},
+      "entry_type": "HUD and its panels",
+      "initiate_flow": {
+        "user": "Add HUD group"
+      }
+    }
+  },
   "entity": {
     "select": {
       "scene": {

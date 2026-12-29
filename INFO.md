@@ -10,6 +10,8 @@ Control Lights3D and HUD from Home Assistant. Each app runs a small LAN bridge w
 
 Use either app alone, or both. If one goes away, the other keeps working.
 
+On Home Assistant 2025.3 or newer, the integration page lists the devices in two groups, **Lights3D** and **HUD**.
+
 ## Setup in Lights3D and HUD
 
 In each app you want to control:

@@ -11,6 +11,8 @@ USE_DESK_EFFECT = "Use desk effect"
 CONF_TOKEN = "token"
 CONF_HUD_PORT = "hud_port"
 CONF_HUD_TOKEN = "hud_token"
+GROUP_LIGHTS = "lights"
+GROUP_HUD = "hud"
 SCAN_INTERVAL_SECONDS = 2
 # When one app hangs instead of answering, wait this long before asking it again,
 # so it never slows down updates from the other one.

@@ -13,7 +13,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import RgbjunkieConfigEntry
 from .const import DOMAIN
 from .coordinator import RgbjunkieCoordinator
-from .entity import HudEntity, HudPanelEntity
+from .entity import HudEntity, HudPanelEntity, async_add_grouped
+from .groups import async_link_device
 
 PARALLEL_UPDATES = 0
 
@@ -56,8 +57,7 @@ async def async_setup_entry(
                 continue
             known.add(device_id)
             entities.append(DeviceLight(coordinator, entry, device_id))
-        if entities:
-            async_add_entities(entities)
+        async_add_grouped(entry, async_add_entities, entities)
 
     _sync()
     entry.async_on_unload(coordinator.async_add_listener(_sync))
@@ -189,7 +189,12 @@ class DeviceLight(CoordinatorEntity[RgbjunkieCoordinator], LightEntity):
             name=name,
             manufacturer="RGBJunkie",
             model="Lights3D Device",
-            via_device=(DOMAIN, self._entry.entry_id),
+        )
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        async_link_device(
+            self.hass, self._entry, self.device_entry, self._entry.entry_id
         )
 
     async def async_turn_on(self, **kwargs: Any) -> None:
