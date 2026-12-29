@@ -54,11 +54,7 @@ async def async_setup_entry(
             known.add("hud_sensors")
             entities.extend(
                 [
-                    HudSensor(coordinator, entry, "hud_theme", "Theme", "themeName"),
                     HudSensor(coordinator, entry, "hud_scene", "Scene", "sceneName"),
-                    HudSensor(
-                        coordinator, entry, "hud_monitoring", "Monitoring", "monitoring"
-                    ),
                     HudPanelsSensor(coordinator, entry, "hud_panels_online"),
                 ]
             )
@@ -124,9 +120,6 @@ class HudSensor(HudEntity, SensorEntity):
 
     def _update_from_coordinator(self) -> None:
         value = self.coordinator.hud_status.get(self._data_key)
-        if self._data_key == "monitoring":
-            self._attr_native_value = "on" if value else "off"
-            return
         self._attr_native_value = value or None
 
 

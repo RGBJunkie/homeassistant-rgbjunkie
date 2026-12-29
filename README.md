@@ -12,7 +12,7 @@ Lights3D and HUD each have a Home Assistant bridge with its own token. One RGBJu
 
 - **The whole desk** as one device: on/off, brightness, scene, desk effect, pause, next/previous, health sensors
 - **Each controller** as its own device: brightness + effect (including **Use desk effect**)
-- **HUD** as one device: every panel on/off, brightness, theme, scene, next/previous
+- **HUD** as one device: every panel on/off, brightness, scene, next/previous
 - **Each HUD panel** as its own device: on/off, brightness, theme, and restart on serial panels
 
 Use Lights3D, HUD, or both. If one is closed, the other keeps working.
@@ -64,12 +64,12 @@ You do not need to remove anything. Update the integration, restart Home Assista
 | --- | --- |
 | Desk | Light (on/off + brightness), Scene select, Effect select, Paused switch, Next/Previous effect & scene, Devices online/total, Effect FPS |
 | Each device | Brightness light, Effect select |
-| HUD | Light (all panels), Theme select, Scene select, Monitoring switch, Next/Previous theme & scene, Theme/Scene/Monitoring/Panels online sensors |
+| HUD | Light (all panels), Scene select, Next/Previous theme & scene, Scene/Panels online sensors |
 | Each HUD panel | Light (on/off + brightness), Theme select, Restart panel (serial panels) |
 
 State refreshes about every 2 seconds. Lists of scenes, effects, and themes come from the apps.
 
-A HUD theme is drawn for one screen shape. Picking a theme for the whole HUD changes the panels it fits and leaves the others alone.
+A HUD theme is drawn for one screen shape, so you pick themes on each panel. To change every panel at once, use a scene. Next/Previous theme moves each panel to the next theme that fits it.
 
 ## Troubleshooting
 

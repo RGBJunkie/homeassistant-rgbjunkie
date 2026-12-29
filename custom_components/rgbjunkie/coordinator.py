@@ -193,16 +193,14 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if str(s.get("name") or "").strip()
         ]
 
-    def _hud_themes_for(self, device_id: str | None) -> list[dict[str, Any]]:
-        if device_id is None:
-            return self.hud_themes
+    def _hud_themes_for(self, device_id: str) -> list[dict[str, Any]]:
         fits = [
             row for row in self.hud_themes if device_id in (row.get("deviceIds") or [])
         ]
         # A panel plugged in since the last catalog read is not listed yet.
         return fits or self.hud_themes
 
-    def hud_theme_names(self, device_id: str | None = None) -> list[str]:
+    def hud_theme_names(self, device_id: str) -> list[str]:
         """Theme names, once each. The same theme can exist in several sizes."""
         names = (str(r.get("name") or "").strip() for r in self._hud_themes_for(device_id))
         return list(dict.fromkeys(name for name in names if name))

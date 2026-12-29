@@ -13,8 +13,10 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.rgbjunkie import RETIRED_HUD_ENTITIES
 from custom_components.rgbjunkie.const import CONF_HUD_TOKEN, CONF_TOKEN, DOMAIN
 from custom_components.rgbjunkie.diagnostics import async_get_config_entry_diagnostics
 
@@ -128,11 +130,14 @@ async def test_one_entry_reads_both(hass: HomeAssistant, aioclient_mock) -> None
     hud = hass.states.get("light.the_beast_hud")
     assert hud.state == "on"
     assert hud.attributes["brightness"] == 153  # HUD's real 60 percent
-    theme = hass.states.get("select.the_beast_hud_theme")
-    assert theme.state == "Rogue"
-    assert theme.attributes["options"] == ["Rogue", "Dial"]
+    # A theme belongs to one panel. Scenes cover the whole PC.
+    assert hass.states.get("select.the_beast_hud_theme") is None
+    assert hass.states.get("sensor.the_beast_hud_theme") is None
+    assert hass.states.get("select.five_panel_theme").state == "Rogue"
     assert hass.states.get("select.the_beast_hud_scene").state == "Desk Scene"
-    assert hass.states.get("switch.the_beast_hud_monitoring").state == "on"
+    # The HUD light is the on/off for every panel.
+    assert hass.states.get("switch.the_beast_hud_monitoring") is None
+    assert hass.states.get("sensor.the_beast_hud_monitoring") is None
     assert hass.states.get("sensor.the_beast_hud_panels_online").state == "2"
     assert hass.states.get("button.the_beast_hud_next_theme") is not None
 
@@ -143,6 +148,29 @@ async def test_one_entry_reads_both(hass: HomeAssistant, aioclient_mock) -> None
     assert hass.states.get("select.round_panel_theme").attributes["options"] == ["Dial"]
     assert hass.states.get("button.five_panel_restart_panel") is not None
     assert hass.states.get("button.round_panel_restart_panel") is None
+
+
+async def test_retired_entities_are_removed(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    _mock_lights(aioclient_mock)
+    _mock_hud(aioclient_mock)
+    entry = await _setup(hass)
+    registry = er.async_get(hass)
+    for domain, key in RETIRED_HUD_ENTITIES:
+        registry.async_get_or_create(
+            domain, DOMAIN, f"{entry.entry_id}_{key}", config_entry=entry
+        )
+    count = len(er.async_entries_for_config_entry(registry, entry.entry_id))
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    left = er.async_entries_for_config_entry(registry, entry.entry_id)
+    assert len(left) == count - 4
+    retired = {f"{entry.entry_id}_{key}" for _, key in RETIRED_HUD_ENTITIES}
+    assert not [e for e in left if e.unique_id in retired]
+    assert hass.states.get("select.five_panel_theme").state == "Rogue"
 
 
 async def test_commands_reach_hud(hass: HomeAssistant, aioclient_mock) -> None:

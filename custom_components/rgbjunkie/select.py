@@ -36,13 +36,9 @@ async def async_setup_entry(
                     known.add(key)
                     entities.append(cls(coordinator, entry))
         if coordinator.hud_available:
-            for key, cls in (
-                ("hud_theme", HudThemeSelect),
-                ("hud_scene", HudSceneSelect),
-            ):
-                if key not in known:
-                    known.add(key)
-                    entities.append(cls(coordinator, entry, key))
+            if "hud_scene" not in known:
+                known.add("hud_scene")
+                entities.append(HudSceneSelect(coordinator, entry, "hud_scene"))
         for row in coordinator.hud_devices:
             device_id = str(row.get("id") or "").strip()
             key = f"hud_{device_id}_theme"
@@ -207,21 +203,6 @@ class DeviceEffectSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
                     break
             await self.coordinator.api.set_device_effect(self._device_id, effect_id)
         await self.coordinator.async_request_refresh()
-
-
-class HudThemeSelect(HudEntity, SelectEntity):
-    """Theme for every panel it fits."""
-
-    _attr_name = "Theme"
-    _attr_translation_key = "hud_theme"
-
-    def _update_from_coordinator(self) -> None:
-        current = str(self.coordinator.hud_status.get("themeName") or "").strip()
-        self._attr_options = _with_current(self.coordinator.hud_theme_names(), current)
-        self._attr_current_option = current or None
-
-    async def async_select_option(self, option: str) -> None:
-        await self._send(self._api.set_theme(option))
 
 
 class HudSceneSelect(HudEntity, SelectEntity):

@@ -86,9 +86,6 @@
     "switch": {
       "paused": {
         "name": "Paused"
-      },
-      "hud_monitoring": {
-        "name": "Monitoring"
       }
     }
   }

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
@@ -15,6 +16,7 @@ from .const import (
     CONF_TOKEN,
     DEFAULT_HUD_PORT,
     DEFAULT_PORT,
+    DOMAIN,
     GROUP_HUD,
     GROUP_LIGHTS,
     PLATFORMS,
@@ -24,6 +26,15 @@ from .groups import async_setup_groups
 from .hud_api import HudApi
 
 type RgbjunkieConfigEntry = ConfigEntry[RgbjunkieCoordinator]
+
+RETIRED_HUD_ENTITIES = (
+    # A theme belongs to one panel, so only the panels have one.
+    (Platform.SELECT, "hud_theme"),
+    (Platform.SENSOR, "hud_theme"),
+    # The same on/off as the HUD light.
+    (Platform.SWITCH, "hud_monitoring"),
+    (Platform.SENSOR, "hud_monitoring"),
+)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -58,12 +69,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) ->
         if client is not None
     ]
     async_setup_groups(hass, entry, groups)
+    _async_remove_retired(hass, entry)
     coordinator = RgbjunkieCoordinator(hass, api, hud_api, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
+
+
+@callback
+def _async_remove_retired(hass: HomeAssistant, entry: RgbjunkieConfigEntry) -> None:
+    """Remove HUD entities that 0.6.0 and older had for the whole PC."""
+    registry = er.async_get(hass)
+    for platform, key in RETIRED_HUD_ENTITIES:
+        if entity_id := registry.async_get_entity_id(
+            platform, DOMAIN, f"{entry.entry_id}_{key}"
+        ):
+            registry.async_remove(entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) -> bool:

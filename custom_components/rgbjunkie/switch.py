@@ -13,7 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import RgbjunkieConfigEntry
 from .const import DOMAIN
 from .coordinator import RgbjunkieCoordinator
-from .entity import HudEntity, async_add_grouped
+from .entity import async_add_grouped
 
 PARALLEL_UPDATES = 0
 
@@ -31,9 +31,6 @@ async def async_setup_entry(
         if coordinator.lights_available and "paused" not in known:
             known.add("paused")
             entities.append(PausedSwitch(coordinator, entry))
-        if coordinator.hud_available and "hud_monitoring" not in known:
-            known.add("hud_monitoring")
-            entities.append(HudMonitoringSwitch(coordinator, entry, "hud_monitoring"))
         async_add_grouped(entry, async_add_entities, entities)
 
     _sync()
@@ -78,19 +75,3 @@ class PausedSwitch(CoordinatorEntity[RgbjunkieCoordinator], SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.api.set_paused(False)
         await self.coordinator.async_request_refresh()
-
-
-class HudMonitoringSwitch(HudEntity, SwitchEntity):
-    """Start or stop every HUD panel."""
-
-    _attr_name = "Monitoring"
-    _attr_translation_key = "hud_monitoring"
-
-    def _update_from_coordinator(self) -> None:
-        self._attr_is_on = bool(self.coordinator.hud_status.get("monitoring"))
-
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._send(self._api.set_lights(True))
-
-    async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._send(self._api.set_lights(False))

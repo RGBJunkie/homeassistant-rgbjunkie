@@ -18,9 +18,6 @@ class HudApi(RgbjunkieApi):
         rows = data.get("themes") if isinstance(data, dict) else None
         return rows if isinstance(rows, list) else []
 
-    async def set_theme(self, theme: str) -> None:
-        await self._request("POST", "/ha/theme", {"name": theme})
-
     async def theme_step(self, previous: bool) -> None:
         await self._request("POST", "/ha/theme/step", {"previous": previous})
 

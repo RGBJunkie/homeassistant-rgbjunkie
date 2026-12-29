@@ -50,7 +50,6 @@ async def test_hud_error_text_is_kept(api: HudApi, aioclient_mock) -> None:
     [
         (lambda a: a.set_lights(True), "/ha/lights", {"on": True}),
         (lambda a: a.set_brightness(40), "/ha/brightness", {"percent": 40}),
-        (lambda a: a.set_theme("Rogue"), "/ha/theme", {"name": "Rogue"}),
         (lambda a: a.set_scene("Desk"), "/ha/scene", {"name": "Desk"}),
         (lambda a: a.theme_step(True), "/ha/theme/step", {"previous": True}),
         (lambda a: a.scene_step(False), "/ha/scene/step", {"previous": False}),
