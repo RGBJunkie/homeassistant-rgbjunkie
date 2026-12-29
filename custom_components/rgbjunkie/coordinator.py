@@ -50,7 +50,6 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._catalog_ticks = 0
         self._hud_catalog_ticks = 0
         self._lights_available = False
-        self._lights_seen = False
         self._retry_at: dict[str, float] = {}
         self._reauth_asked = False
 
@@ -69,11 +68,6 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def hud_available(self) -> bool:
         return bool(self.hud_status)
-
-    @property
-    def desk_present(self) -> bool:
-        """True when a Lights3D desk device should exist for via_device links."""
-        return self._lights_available or self._lights_seen
 
     async def _async_update_data(self) -> dict[str, Any]:
         if self.api is None and self.hud_api is None:
@@ -136,7 +130,6 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._note_failure("lights", started)
             return last, err
         self._lights_available = True
-        self._lights_seen = True
         return status, None
 
     async def _async_update_hud(self) -> RgbjunkieApiError | None:

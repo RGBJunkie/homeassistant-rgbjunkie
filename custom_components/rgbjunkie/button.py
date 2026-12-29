@@ -11,7 +11,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import RgbjunkieConfigEntry
 from .const import DOMAIN
 from .coordinator import RgbjunkieCoordinator
-from .entity import HudEntity, HudPanelEntity
+from .entity import HudEntity, HudPanelEntity, async_add_grouped
 
 PARALLEL_UPDATES = 0
 
@@ -89,8 +89,7 @@ async def async_setup_entry(
                 continue
             known.add(key)
             entities.append(HudRestartButton(coordinator, entry, device_id, key))
-        if entities:
-            async_add_entities(entities)
+        async_add_grouped(entry, async_add_entities, entities)
 
     _sync()
     entry.async_on_unload(coordinator.async_add_listener(_sync))

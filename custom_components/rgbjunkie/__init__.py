@@ -15,9 +15,12 @@ from .const import (
     CONF_TOKEN,
     DEFAULT_HUD_PORT,
     DEFAULT_PORT,
+    GROUP_HUD,
+    GROUP_LIGHTS,
     PLATFORMS,
 )
 from .coordinator import RgbjunkieCoordinator
+from .groups import async_setup_groups
 from .hud_api import HudApi
 
 type RgbjunkieConfigEntry = ConfigEntry[RgbjunkieCoordinator]
@@ -49,6 +52,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) ->
             token=hud_token,
             session=session,
         )
+    groups = [
+        group
+        for group, client in ((GROUP_LIGHTS, api), (GROUP_HUD, hud_api))
+        if client is not None
+    ]
+    async_setup_groups(hass, entry, groups)
     coordinator = RgbjunkieCoordinator(hass, api, hud_api, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator

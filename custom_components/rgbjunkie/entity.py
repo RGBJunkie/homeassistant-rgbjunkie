@@ -2,19 +2,42 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Iterable
 from typing import Any
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import RgbjunkieConfigEntry
 from .api import RgbjunkieApiError
-from .const import DOMAIN
+from .const import DOMAIN, GROUP_HUD, GROUP_LIGHTS
 from .coordinator import RgbjunkieCoordinator
+from .groups import async_link_device, group_id
 from .hud_api import HudApi
+
+
+@callback
+def async_add_grouped(
+    entry: RgbjunkieConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+    entities: Iterable[Entity],
+) -> None:
+    """Add entities to the Lights3D or HUD group they belong to."""
+    grouped: dict[str, list[Entity]] = {GROUP_LIGHTS: [], GROUP_HUD: []}
+    for entity in entities:
+        group = GROUP_HUD if isinstance(entity, HudEntity) else GROUP_LIGHTS
+        grouped[group].append(entity)
+    for group, members in grouped.items():
+        if not members:
+            continue
+        if subentry_id := group_id(entry, group):
+            async_add_entities(members, config_subentry_id=subentry_id)
+        else:
+            async_add_entities(members)
 
 
 class HudEntity(CoordinatorEntity[RgbjunkieCoordinator]):
@@ -51,15 +74,12 @@ class HudEntity(CoordinatorEntity[RgbjunkieCoordinator]):
         self._update_from_coordinator()
 
     def _device_info(self) -> DeviceInfo:
-        info = DeviceInfo(
+        return DeviceInfo(
             identifiers={(DOMAIN, f"{self._entry.entry_id}:hud")},
             name=self.coordinator.hud_name,
             manufacturer="RGBJunkie",
             model="HUD",
         )
-        if self.coordinator.desk_present:
-            info["via_device"] = (DOMAIN, self._entry.entry_id)
-        return info
 
     def _update_from_coordinator(self) -> None:
         """Copy coordinator state onto the entity."""
@@ -111,5 +131,10 @@ class HudPanelEntity(HudEntity):
             name=self._panel_name,
             manufacturer="RGBJunkie",
             model="HUD Panel",
-            via_device=(DOMAIN, f"{self._entry.entry_id}:hud"),
+        )
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        async_link_device(
+            self.hass, self._entry, self.device_entry, f"{self._entry.entry_id}:hud"
         )

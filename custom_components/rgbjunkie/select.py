@@ -11,7 +11,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import RgbjunkieConfigEntry
 from .const import DOMAIN, USE_DESK_EFFECT
 from .coordinator import RgbjunkieCoordinator
-from .entity import HudEntity, HudPanelEntity
+from .entity import HudEntity, HudPanelEntity, async_add_grouped
 
 PARALLEL_UPDATES = 0
 
@@ -57,8 +57,7 @@ async def async_setup_entry(
                 continue
             known.add(key)
             entities.append(DeviceEffectSelect(coordinator, entry, device_id))
-        if entities:
-            async_add_entities(entities)
+        async_add_grouped(entry, async_add_entities, entities)
 
     _sync()
     entry.async_on_unload(coordinator.async_add_listener(_sync))
@@ -195,7 +194,6 @@ class DeviceEffectSelect(CoordinatorEntity[RgbjunkieCoordinator], SelectEntity):
             name=name,
             manufacturer="RGBJunkie",
             model="Lights3D Device",
-            via_device=(DOMAIN, self._entry.entry_id),
         )
 
     async def async_select_option(self, option: str) -> None:
