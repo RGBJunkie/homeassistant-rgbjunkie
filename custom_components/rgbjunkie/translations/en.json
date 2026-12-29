@@ -66,6 +66,11 @@
     }
   },
   "entity": {
+    "media_player": {
+      "gallery": {
+        "name": "Gallery"
+      }
+    },
     "select": {
       "scene": {
         "name": "Scene"

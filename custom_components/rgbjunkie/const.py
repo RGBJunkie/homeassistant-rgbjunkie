@@ -17,6 +17,8 @@ SCAN_INTERVAL_SECONDS = 2
 # When one app hangs instead of answering, wait this long before asking it again,
 # so it never slows down updates from the other one.
 SLOW_RETRY_SECONDS = 15
+# Pictures kept in memory, so opening a gallery again is instant.
+MAX_PICTURES = 400
 
 PLATFORMS: list[Platform] = [
     Platform.LIGHT,
@@ -24,4 +26,6 @@ PLATFORMS: list[Platform] = [
     Platform.SWITCH,
     Platform.BUTTON,
     Platform.SENSOR,
+    Platform.IMAGE,
+    Platform.MEDIA_PLAYER,
 ]

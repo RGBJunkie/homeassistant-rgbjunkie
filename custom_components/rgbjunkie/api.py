@@ -84,6 +84,24 @@ class RgbjunkieApi:
         rows = data.get("scenes") if isinstance(data, dict) else None
         return rows if isinstance(rows, list) else []
 
+    async def get_picture(self, kind: str, picture_id: str) -> bytes:
+        """Return the JPEG of an effect or a theme."""
+        try:
+            async with self._session.request(
+                "GET",
+                f"{self._base}/ha/image/{kind}",
+                params={"id": picture_id},
+                headers=self._headers(),
+                timeout=aiohttp.ClientTimeout(total=8),
+            ) as resp:
+                if resp.status == 401:
+                    raise RgbjunkieAuthError("unauthorized")
+                if resp.status >= 400:
+                    raise RgbjunkieApiError(f"HTTP {resp.status}")
+                return await resp.read()
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise RgbjunkieApiError(str(err)) from err
+
     async def set_lights(self, on: bool) -> None:
         await self._request("POST", "/ha/lights", {"on": on})
 

@@ -62,14 +62,34 @@ You do not need to remove anything. Update the integration, restart Home Assista
 
 | Area | Entities |
 | --- | --- |
-| Desk | Light (on/off + brightness), Scene select, Effect select, Paused switch, Next/Previous effect & scene, Devices online/total, Effect FPS |
-| Each device | Brightness light, Effect select |
-| HUD | Light (all panels), Scene select, Next/Previous theme & scene, Scene/Panels online sensors |
-| Each HUD panel | Light (on/off + brightness), Theme select, Restart panel (serial panels) |
+| Desk | Gallery, Effect picture, Light (on/off + brightness), Scene select, Effect select, Paused switch, Next/Previous effect & scene, Devices online/total, Effect FPS |
+| Each device | Brightness light, Effect select, Effect picture |
+| HUD | Gallery, Light (all panels), Scene select, Next/Previous theme & scene, Scene/Panels online sensors |
+| Each HUD panel | Gallery, Theme picture, Light (on/off + brightness), Theme select, Restart panel (serial panels) |
 
 State refreshes about every 2 seconds. Lists of scenes, effects, and themes come from the apps.
 
 A HUD theme is drawn for one screen shape, so you pick themes on each panel. To change every panel at once, use a scene. Next/Previous theme moves each panel to the next theme that fits it.
+
+## Pictures
+
+Pictures need **Lights3D 0.2.37** and **HUD 0.3.36**, or newer. With an older app, everything else keeps working and the pictures are not listed.
+
+- **Gallery**: open it, choose **Browse media**, and tap a picture to use it. The desk has effects and scenes, HUD has scenes, and each panel has the themes that fit it. Home Assistant lists a gallery as a media player because that is where it keeps its picture browser. It never plays sound.
+- **Effect picture** and **Theme picture**: what is showing now, ready for a dashboard picture card.
+
+A scene uses the picture of an effect or theme in it. An effect or theme without a picture shows only its name in the gallery, and its picture entity is unavailable while it is on.
+
+Scripts can pick from a gallery too:
+
+```yaml
+action: media_player.play_media
+target:
+  entity_id: media_player.my_pc_gallery
+data:
+  media_content_type: effect # or scene, or theme on a HUD panel
+  media_content_id: Waves
+```
 
 ## Troubleshooting
 
