@@ -77,5 +77,9 @@ async def async_get_config_entry_diagnostics(
             "themes": len(coordinator.hud_themes),
             "scenes": len(coordinator.hud_scenes),
             "devices": coordinator.hud_devices,
+            "sensors": len(coordinator.hud_sensors),
+            "sensorRoles": sorted(
+                str(row["role"]) for row in coordinator.hud_sensors.values() if row.get("role")
+            ),
         },
     }

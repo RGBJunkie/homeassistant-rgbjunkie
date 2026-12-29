@@ -45,6 +45,23 @@ async def test_hud_error_text_is_kept(api: HudApi, aioclient_mock) -> None:
         await api.set_panel_theme("usb:1", "round")
 
 
+async def test_sensors_keep_only_rows_with_an_id(api: HudApi, aioclient_mock) -> None:
+    aioclient_mock.get(
+        f"{BASE}/ha/sensors",
+        json={
+            "status": "ready",
+            "sensors": [
+                {"id": "amdcpu/0/load/0", "role": "cpu_load", "value": 12.3},
+                {"name": "no id"},
+                "junk",
+            ],
+        },
+    )
+    assert await api.get_sensors() == [
+        {"id": "amdcpu/0/load/0", "role": "cpu_load", "value": 12.3}
+    ]
+
+
 @pytest.mark.parametrize(
     ("call", "path", "body"),
     [

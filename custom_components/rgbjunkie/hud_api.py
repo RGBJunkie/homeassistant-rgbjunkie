@@ -18,6 +18,14 @@ class HudApi(RgbjunkieApi):
         rows = data.get("themes") if isinstance(data, dict) else None
         return rows if isinstance(rows, list) else []
 
+    async def get_sensors(self) -> list[dict[str, Any]]:
+        """PC telemetry HUD already reads for its themes. HUD 0.3.37 and newer."""
+        data = await self._request("GET", "/ha/sensors")
+        rows = data.get("sensors") if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            return []
+        return [row for row in rows if isinstance(row, dict) and row.get("id")]
+
     async def theme_step(self, previous: bool) -> None:
         await self._request("POST", "/ha/theme/step", {"previous": previous})
 

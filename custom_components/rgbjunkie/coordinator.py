@@ -16,6 +16,7 @@ from .api import RgbjunkieApi, RgbjunkieApiError, RgbjunkieAuthError
 from .const import (
     DEFAULT_HUD_NAME,
     DOMAIN,
+    HUD_SENSOR_TICKS,
     MAX_PICTURES,
     SCAN_INTERVAL_SECONDS,
     SLOW_RETRY_SECONDS,
@@ -56,6 +57,9 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.hud_status: dict[str, Any] = {}
         self.hud_themes: list[dict[str, Any]] = []
         self.hud_scenes: list[dict[str, Any]] = []
+        # PC sensors by entity key: the role when HUD marks one, else HUD's sensor id.
+        self.hud_sensors: dict[str, dict[str, Any]] = {}
+        self._hud_sensor_ticks = 0
         # Devices that wait for a reload before they get entities.
         self.held_devices: set[str] = set()
         self._catalog_ticks = 0
@@ -201,10 +205,29 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.hud_scenes = await self.hud_api.get_scenes()
         except RgbjunkieApiError as err:
             self.hud_status = {}
+            self.hud_sensors = {}
             self._note_failure("hud", started)
             return err
         self.hud_status = status
+        await self._async_update_hud_sensors()
         return None
+
+    async def _async_update_hud_sensors(self) -> None:
+        """PC telemetry. Older HUD builds do not send it, and that is fine."""
+        if self.hud_api is None or not self.hud_status.get("sensors"):
+            self.hud_sensors = {}
+            return
+        self._hud_sensor_ticks += 1
+        if self.hud_sensors and self._hud_sensor_ticks % HUD_SENSOR_TICKS:
+            return
+        try:
+            rows = await self.hud_api.get_sensors()
+        except RgbjunkieApiError as err:
+            # Panels keep working. Only the sensors go unavailable.
+            self.logger.debug("HUD sent no sensors: %s", err)
+            self.hud_sensors = {}
+            return
+        self.hud_sensors = {hud_sensor_key(row): row for row in rows}
 
     @property
     def hud_devices(self) -> list[dict[str, Any]]:
@@ -277,6 +300,11 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def hud_scene_names(self) -> list[str]:
         names = (str(row.get("name") or "").strip() for row in self.hud_scenes)
         return list(dict.fromkeys(name for name in names if name))
+
+
+def hud_sensor_key(row: dict[str, Any]) -> str:
+    """A main reading keeps its entity when the hardware behind it changes."""
+    return str(row.get("role") or row.get("id") or "")
 
 
 def _picture(kind: str, rows: list[dict[str, Any]], wanted: Any) -> Picture | None:

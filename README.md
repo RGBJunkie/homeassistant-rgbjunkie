@@ -15,7 +15,7 @@ Lights3D and HUD each have a Home Assistant bridge with its own token. One RGBJu
 
 - **The whole desk** as one device: on/off, brightness, scene, desk effect, pause, next/previous, health sensors
 - **Each controller** as its own device: brightness + effect (including **Use desk effect**)
-- **HUD** as one device: every panel on/off, brightness, scene, next/previous
+- **HUD** as one device: every panel on/off, brightness, scene, next/previous, and your **PC's sensors** (CPU, GPU, memory, network and more)
 - **Each HUD panel** as its own device: on/off, brightness, theme, and restart on serial panels
 - **Two dashboard cards**: one to control a desk, device, or panel, and one with your effects, scenes, or themes as pictures
 
@@ -68,12 +68,28 @@ You do not need to remove anything. Update the integration, restart Home Assista
 | --- | --- |
 | Desk | Gallery, Effect picture, Light (on/off + brightness), Scene select, Effect select, Paused switch, Next/Previous effect & scene, Devices online/total, Effect FPS |
 | Each device | Brightness light, Effect select, Effect picture |
-| HUD | Gallery, Light (all panels), Scene select, Next/Previous theme & scene, Scene/Panels online sensors |
+| HUD | Gallery, Light (all panels), Scene select, Next/Previous theme & scene, Scene/Panels online sensors, PC sensors (see below) |
 | Each HUD panel | Gallery, Theme picture, Light (on/off + brightness), Theme select, Restart panel (serial panels) |
 
 State refreshes about every 2 seconds. Lists of scenes, effects, and themes come from the apps.
 
 A HUD theme is drawn for one screen shape, so you pick themes on each panel. To change every panel at once, use a scene. Next/Previous theme moves each panel to the next theme that fits it.
+
+## PC sensors
+
+HUD already reads your PC's hardware for its themes, so it can send the same readings to Home Assistant. You don't need AIDA64 or LibreHardwareMonitor running just for Home Assistant. This needs **HUD 0.3.37** or newer. With an older HUD, everything else keeps working and there are no PC sensors.
+
+These sensors on the HUD device start switched on, when your PC has them:
+
+- **CPU**: load, temperature, clock, power
+- **GPU**: load, temperature, hot spot temperature, memory temperature, clock, power, fan, memory used
+- **Memory**: load, used, available
+- **Network**: download and upload, all real adapters added up
+- **Last boot**
+
+Every other reading HUD has is added too, switched off: each core, each fan, motherboard and VRM temperatures, drives, each network adapter, GPU memory total and load, and so on. Turn on the ones you want from the HUD device page. Keeping them off means the recorder doesn't store hundreds of values nobody looks at.
+
+The sensors refresh about every 6 seconds. Temperatures, clocks, power and network speed use Home Assistant's own units, so you can change the unit on the entity (Mbps to MB/s, for example). Readings HUD only takes while a theme shows them (volume, drive letters, PC info, ping, FPS) are not sent.
 
 ## Dashboard cards
 
