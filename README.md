@@ -6,6 +6,8 @@ Control [RGBJunkie Lights3D](https://github.com/RGBJunkie/RGBJunkie-Layout3D) an
 [![Validate](https://github.com/RGBJunkie/homeassistant-rgbjunkie/actions/workflows/validate.yml/badge.svg)](https://github.com/RGBJunkie/homeassistant-rgbjunkie/actions/workflows/validate.yml)
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=rgbjunkie)
 
+[![Buy me a coffee](https://storage.ko-fi.com/cdn/kofi3.png?v=3)](https://ko-fi.com/rgbjunkie)
+
 Lights3D and HUD each have a Home Assistant bridge with its own token. One RGBJunkie entry per PC reads both.
 
 ## What you get
@@ -130,6 +132,7 @@ More detail: [INFO.md](INFO.md)
 
 - Lights3D app: [RGBJunkie-Layout3D issues](https://github.com/RGBJunkie/RGBJunkie-Layout3D/issues)
 - This integration: [Issues](https://github.com/RGBJunkie/homeassistant-rgbjunkie/issues)
+- Buy me a coffee: [Ko-fi](https://ko-fi.com/rgbjunkie) or [Patreon](https://www.patreon.com/c/RGBJunkie)
 
 ## License
 
