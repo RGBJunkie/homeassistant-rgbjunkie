@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -11,22 +11,9 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import RgbjunkieConfigEntry
 from .const import DOMAIN
 from .coordinator import RgbjunkieCoordinator
+from .entity import HudEntity, HudPanelEntity
 
 PARALLEL_UPDATES = 0
-
-
-def _hud_device_info(
-    coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
-) -> DeviceInfo:
-    info = DeviceInfo(
-        identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
-        name=coordinator.hud_name,
-        manufacturer="RGBJunkie",
-        model="Turzx Monitor HUD",
-    )
-    if coordinator.desk_present:
-        info["via_device"] = (DOMAIN, entry.entry_id)
-    return info
 
 
 async def async_setup_entry(
@@ -98,11 +85,10 @@ async def async_setup_entry(
         for row in coordinator.hud_devices:
             device_id = str(row.get("id") or "").strip()
             key = f"hud_restart_{device_id}"
-            # HUD restart is only supported on serial Turzx panels.
-            if not device_id.startswith("serial:") or key in known:
+            if not device_id or not row.get("canRestart") or key in known:
                 continue
             known.add(key)
-            entities.append(HudRestartButton(coordinator, entry, device_id))
+            entities.append(HudRestartButton(coordinator, entry, device_id, key))
         if entities:
             async_add_entities(entities)
 
@@ -149,9 +135,7 @@ class StepButton(CoordinatorEntity[RgbjunkieCoordinator], ButtonEntity):
         await self.coordinator.async_request_refresh()
 
 
-class HudStepButton(CoordinatorEntity[RgbjunkieCoordinator], ButtonEntity):
-    _attr_has_entity_name = True
-
+class HudStepButton(HudEntity, ButtonEntity):
     def __init__(
         self,
         coordinator: RgbjunkieCoordinator,
@@ -161,75 +145,22 @@ class HudStepButton(CoordinatorEntity[RgbjunkieCoordinator], ButtonEntity):
         previous: bool,
         theme: bool,
     ) -> None:
-        super().__init__(coordinator)
         self._previous = previous
         self._theme = theme
         self._attr_name = name
-        self._attr_unique_id = f"{entry.entry_id}_{key}"
-        self._attr_device_info = _hud_device_info(coordinator, entry)
-
-    @property
-    def available(self) -> bool:
-        return super().available and self.coordinator.hud_available
+        super().__init__(coordinator, entry, key)
 
     async def async_press(self) -> None:
-        api = self.coordinator.hud_api
-        if api is None:
-            return
         if self._theme:
-            await api.theme_step(self._previous)
+            await self._send(self._api.theme_step(self._previous))
         else:
-            await api.scene_step(self._previous)
-        await self.coordinator.async_request_refresh()
+            await self._send(self._api.scene_step(self._previous))
 
 
-class HudRestartButton(CoordinatorEntity[RgbjunkieCoordinator], ButtonEntity):
-    """Restart a stuck serial Turzx panel."""
+class HudRestartButton(HudPanelEntity, ButtonEntity):
+    """Restart a stuck serial panel."""
 
-    _attr_has_entity_name = True
     _attr_name = "Restart panel"
 
-    def __init__(
-        self,
-        coordinator: RgbjunkieCoordinator,
-        entry: RgbjunkieConfigEntry,
-        device_id: str,
-    ) -> None:
-        super().__init__(coordinator)
-        self._entry = entry
-        self._device_id = device_id
-        self._attr_unique_id = f"{entry.entry_id}_hud_restart_{device_id}"
-        self._update_from_coordinator()
-
-    @callback
-    def _handle_coordinator_update(self) -> None:
-        self._update_from_coordinator()
-        super()._handle_coordinator_update()
-
-    def _row(self) -> dict:
-        for row in self.coordinator.hud_devices:
-            if str(row.get("id") or "") == self._device_id:
-                return row if isinstance(row, dict) else {}
-        return {}
-
-    @property
-    def available(self) -> bool:
-        return super().available and self.coordinator.hud_available
-
-    def _update_from_coordinator(self) -> None:
-        row = self._row()
-        name = str(row.get("label") or self._device_id)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{self._entry.entry_id}:hud:{self._device_id}")},
-            name=name,
-            manufacturer="RGBJunkie",
-            model="Turzx Monitor Panel",
-            via_device=(DOMAIN, f"{self._entry.entry_id}:hud"),
-        )
-
     async def async_press(self) -> None:
-        api = self.coordinator.hud_api
-        if api is None:
-            return
-        await api.restart_device(self._device_id)
-        await self.coordinator.async_request_refresh()
+        await self._send(self._api.restart_panel(self._device_id))

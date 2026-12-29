@@ -56,7 +56,11 @@ class RgbjunkieApi:
                 if resp.status == 401:
                     raise RgbjunkieAuthError("unauthorized")
                 if resp.status >= 400:
-                    raise RgbjunkieApiError(f"HTTP {resp.status}: {text[:200]}")
+                    try:
+                        reason = str((await resp.json(content_type=None))["error"])
+                    except Exception:
+                        reason = f"HTTP {resp.status}: {text[:200]}"
+                    raise RgbjunkieApiError(reason)
                 if not text:
                     return {}
                 try:
