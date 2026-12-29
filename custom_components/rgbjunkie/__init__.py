@@ -5,11 +5,13 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import RgbjunkieApi
+from .cards import async_setup_cards
 from .const import (
     CONF_HUD_PORT,
     CONF_HUD_TOKEN,
@@ -24,6 +26,7 @@ from .const import (
 from .coordinator import RgbjunkieCoordinator
 from .groups import async_setup_groups
 from .hud_api import HudApi
+from .stale import async_join_copies, is_in_use
 
 type RgbjunkieConfigEntry = ConfigEntry[RgbjunkieCoordinator]
 
@@ -38,7 +41,8 @@ RETIRED_HUD_ENTITIES = (
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the RGBJunkie integration (config entry only)."""
+    """Set up what every entry shares: the dashboard cards."""
+    await async_setup_cards(hass)
     return True
 
 
@@ -73,6 +77,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) ->
     coordinator = RgbjunkieCoordinator(hass, api, hud_api, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    async_join_copies(hass, entry, coordinator)
+
+    @callback
+    def _join_copies() -> None:
+        if moved := async_join_copies(hass, entry, coordinator, running=True):
+            # The running entities still use the old id. Hold the new one
+            # back until the reload, or it would be added a second time.
+            coordinator.held_devices |= moved
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    # Listeners run in order, so this has to come before the platforms.
+    entry.async_on_unload(coordinator.async_add_listener(_join_copies))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
@@ -92,6 +108,18 @@ def _async_remove_retired(hass: HomeAssistant, entry: RgbjunkieConfigEntry) -> N
 async def async_unload_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: RgbjunkieConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Let people delete a device that its app no longer lists."""
+    coordinator = getattr(entry, "runtime_data", None)
+    if coordinator is None or is_in_use(coordinator, entry, device):
+        return False
+    # Forget it was ever added, so it comes back if it is plugged in again.
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+    return True
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) -> None:
