@@ -6,7 +6,7 @@ Control Lights3D and HUD from Home Assistant. Each app runs a small LAN bridge w
 
 - **Desk blob**: one device for the whole desktop (on/off, brightness, scene, desk effect, pause, next/previous buttons, health sensors).
 - **Each device**: one HA device per online controller, with brightness and an effect select (including **Use desk effect**).
-- **HUD**: one HA device for all panels, plus one for each panel, with on/off, brightness, and theme. The HUD device also picks scenes.
+- **HUD**: one HA device for all panels, plus one for each panel, with on/off and brightness. Pick themes on each panel, and scenes on the HUD device.
 
 Use either app alone, or both. If one goes away, the other keeps working.
 
