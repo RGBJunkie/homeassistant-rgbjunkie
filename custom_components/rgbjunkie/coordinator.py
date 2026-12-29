@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 from time import monotonic
-from typing import Any
+from typing import Any, NamedTuple
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -16,10 +16,19 @@ from .api import RgbjunkieApi, RgbjunkieApiError, RgbjunkieAuthError
 from .const import (
     DEFAULT_HUD_NAME,
     DOMAIN,
+    MAX_PICTURES,
     SCAN_INTERVAL_SECONDS,
     SLOW_RETRY_SECONDS,
 )
 from .hud_api import HudApi
+
+
+class Picture(NamedTuple):
+    """A picture one of the apps can send. The version changes when it does."""
+
+    kind: str
+    id: str
+    version: str
 
 
 class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -52,6 +61,13 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._lights_available = False
         self._retry_at: dict[str, float] = {}
         self._reauth_asked = False
+        self._pictures: dict[Picture, bytes] = {}
+        # A gallery asks for every picture at once. Two at a time leaves room for
+        # the status updates and does not make HUD's panels stutter.
+        self._picture_slots = {
+            "effect": asyncio.Semaphore(2),
+            "theme": asyncio.Semaphore(2),
+        }
 
     @property
     def lights_configured(self) -> bool:
@@ -68,6 +84,43 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def hud_available(self) -> bool:
         return bool(self.hud_status)
+
+    @property
+    def lights_have_pictures(self) -> bool:
+        """Older Lights3D versions cannot send pictures."""
+        return self._lights_available and bool((self.data or {}).get("images"))
+
+    @property
+    def hud_has_pictures(self) -> bool:
+        """Older HUD versions cannot send pictures."""
+        return bool(self.hud_status.get("images"))
+
+    def effect_picture(self, effect_id: Any) -> Picture | None:
+        return _picture("effect", self.effects, effect_id)
+
+    def theme_picture(self, theme_id: Any) -> Picture | None:
+        return _picture("theme", self.hud_themes, theme_id)
+
+    def hud_scene_picture(self, scene: dict[str, Any]) -> Picture | None:
+        """A scene has no picture of its own. Use the first theme in it that has one."""
+        pictures = (self.theme_picture(theme) for theme in scene.get("themeIds") or [])
+        return next((picture for picture in pictures if picture), None)
+
+    async def async_fetch_picture(self, picture: Picture) -> bytes | None:
+        api = self.api if picture.kind == "effect" else self.hud_api
+        if api is None:
+            return None
+        async with self._picture_slots[picture.kind]:
+            if (data := self._pictures.get(picture)) is None:
+                try:
+                    data = await api.get_picture(picture.kind, picture.id)
+                except RgbjunkieApiError as err:
+                    self.logger.debug("No picture for %s: %s", picture.id, err)
+                    return None
+                while len(self._pictures) >= MAX_PICTURES:
+                    self._pictures.pop(next(iter(self._pictures)))
+                self._pictures[picture] = data
+        return data
 
     async def _async_update_data(self) -> dict[str, Any]:
         if self.api is None and self.hud_api is None:
@@ -193,7 +246,7 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if str(s.get("name") or "").strip()
         ]
 
-    def _hud_themes_for(self, device_id: str) -> list[dict[str, Any]]:
+    def hud_themes_for(self, device_id: str) -> list[dict[str, Any]]:
         fits = [
             row for row in self.hud_themes if device_id in (row.get("deviceIds") or [])
         ]
@@ -202,11 +255,11 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def hud_theme_names(self, device_id: str) -> list[str]:
         """Theme names, once each. The same theme can exist in several sizes."""
-        names = (str(r.get("name") or "").strip() for r in self._hud_themes_for(device_id))
+        names = (str(r.get("name") or "").strip() for r in self.hud_themes_for(device_id))
         return list(dict.fromkeys(name for name in names if name))
 
     def hud_theme_id(self, name: str, device_id: str) -> str:
-        for row in self._hud_themes_for(device_id):
+        for row in self.hud_themes_for(device_id):
             if str(row.get("name") or "").strip() == name:
                 return str(row.get("id") or name)
         return name
@@ -214,3 +267,14 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def hud_scene_names(self) -> list[str]:
         names = (str(row.get("name") or "").strip() for row in self.hud_scenes)
         return list(dict.fromkeys(name for name in names if name))
+
+
+def _picture(kind: str, rows: list[dict[str, Any]], wanted: Any) -> Picture | None:
+    key = str(wanted or "").casefold()
+    if not key:
+        return None
+    for row in rows:
+        if str(row.get("id") or "").casefold() == key:
+            version = row.get("imageVersion")
+            return None if version is None else Picture(kind, str(row["id"]), str(version))
+    return None
