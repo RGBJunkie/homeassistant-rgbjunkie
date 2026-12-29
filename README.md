@@ -121,7 +121,7 @@ data:
 - **Token rejected**: copy a fresh token from **Settings → Remote** in that app and use **Reconfigure**
 - **Empty scene/effect lists**: wait a few seconds after the app finishes loading
 - **A device is unavailable, or Home Assistant says an entity is no longer provided**: Lights3D or HUD does not list that device now. It may be off or unplugged. If it is gone for good, open its device page and choose **⋮ → Delete**. A WLED controller that gets a new IP address keeps its entities, as long as it has its own name in Lights3D
-- **A device is listed twice, and one copy is dead**: an older version did this when Lights3D gave the device a new ID. Update the integration and restart Home Assistant, and the two become one again with its area and entity names. Identical controllers are only joined when you gave them a name in Lights3D. Delete the dead copy of any others
+- **A device is listed twice, and one copy is dead**: an older version did this when Lights3D gave the device a new ID. Update both Lights3D and the integration, and the two become one again with its area and entity names. Lights3D now tells Home Assistant when an ID changes, so it does not happen again
 - **Off then on jumps to a low brightness**: fixed in current builds; update Lights3D and this integration
 
 More detail: [INFO.md](INFO.md)

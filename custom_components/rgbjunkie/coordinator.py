@@ -236,6 +236,12 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return []
         return [row for row in rows if row.get("id") not in self.held_devices]
 
+    @property
+    def moved_devices(self) -> dict[str, str]:
+        """Old device ids and the ids they have now. Older versions send none."""
+        moves = (self.data or {}).get("movedDevices")
+        return moves if isinstance(moves, dict) else {}
+
     def effect_names(self) -> list[str]:
         return [
             str(e.get("name") or e.get("id") or "").strip()

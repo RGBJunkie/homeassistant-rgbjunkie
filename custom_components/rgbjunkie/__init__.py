@@ -26,7 +26,7 @@ from .const import (
 from .coordinator import RgbjunkieCoordinator
 from .groups import async_setup_groups
 from .hud_api import HudApi
-from .stale import async_join_copies, is_in_use
+from .stale import async_find_moved, async_join_copies, is_in_use
 
 type RgbjunkieConfigEntry = ConfigEntry[RgbjunkieCoordinator]
 
@@ -80,15 +80,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) ->
     async_join_copies(hass, entry, coordinator)
 
     @callback
-    def _join_copies() -> None:
-        if moved := async_join_copies(hass, entry, coordinator, running=True):
-            # The running entities still use the old id. Hold the new one
-            # back until the reload, or it would be added a second time.
+    def _reload_when_moved() -> None:
+        moved = set(async_find_moved(hass, entry, coordinator))
+        if moved - coordinator.held_devices:
+            # The setup above joins them. Hold the new id back until then, or
+            # it would be added as a second device first.
             coordinator.held_devices |= moved
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
     # Listeners run in order, so this has to come before the platforms.
-    entry.async_on_unload(coordinator.async_add_listener(_join_copies))
+    entry.async_on_unload(coordinator.async_add_listener(_reload_when_moved))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
