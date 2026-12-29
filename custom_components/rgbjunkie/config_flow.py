@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
-import aiohttp
 import voluptuous as vol
 
 from homeassistant import config_entries
@@ -15,6 +15,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import RgbjunkieApi, RgbjunkieApiError, RgbjunkieAuthError
 from .const import (
+    CONF_HUD_PORT,
+    CONF_HUD_TOKEN,
     CONF_TOKEN,
     DEFAULT_HUD_NAME,
     DEFAULT_HUD_PORT,
@@ -22,226 +24,157 @@ from .const import (
     DEFAULT_PORT,
     DOMAIN,
 )
-from .hud_api import async_probe_hud
-
-STEP_USER = vol.Schema(
-    {
-        vol.Required(CONF_HOST): str,
-        vol.Optional(CONF_PORT, default=DEFAULT_PORT): int,
-        vol.Optional(CONF_TOKEN, default=""): str,
-    }
-)
+from .hud_api import HudApi
 
 
-def _entry_data(host: str, port: int, token: str) -> dict[str, Any]:
+def _schema(values: Mapping[str, Any]) -> vol.Schema:
+    """One form for setup, reauth, and reconfigure, filled with what is known."""
+
+    def token(key: str) -> vol.Optional:
+        # A suggestion, not a default, so the field can be cleared.
+        return vol.Optional(
+            key, description={"suggested_value": str(values.get(key) or "")}
+        )
+
+    host = str(values.get(CONF_HOST) or "")
+    return vol.Schema(
+        {
+            vol.Required(CONF_HOST, default=host) if host else vol.Required(CONF_HOST): str,
+            token(CONF_TOKEN): str,
+            token(CONF_HUD_TOKEN): str,
+            vol.Optional(
+                CONF_PORT, default=int(values.get(CONF_PORT) or DEFAULT_PORT)
+            ): int,
+            vol.Optional(
+                CONF_HUD_PORT, default=int(values.get(CONF_HUD_PORT) or DEFAULT_HUD_PORT)
+            ): int,
+        }
+    )
+
+
+def _entry_data(user_input: Mapping[str, Any]) -> dict[str, Any]:
     return {
-        CONF_HOST: host,
-        CONF_PORT: port,
-        CONF_TOKEN: token,
+        CONF_HOST: str(user_input[CONF_HOST]).strip(),
+        CONF_PORT: int(user_input.get(CONF_PORT) or DEFAULT_PORT),
+        CONF_TOKEN: str(user_input.get(CONF_TOKEN) or "").strip(),
+        CONF_HUD_PORT: int(user_input.get(CONF_HUD_PORT) or DEFAULT_HUD_PORT),
+        CONF_HUD_TOKEN: str(user_input.get(CONF_HUD_TOKEN) or "").strip(),
     }
 
 
-def _unique_id(host: str, port: int, lights_ok: bool) -> str:
-    """Keep Lights3D entries on host:port; HUD-only entries use the HUD port."""
-    if lights_ok:
-        return f"{host}:{port}"
-    return f"{host}:{DEFAULT_HUD_PORT}"
+async def _check(
+    hass: HomeAssistant, data: dict[str, Any], old: Mapping[str, Any]
+) -> tuple[dict[str, str], str]:
+    """Try each app that has a token. Returns form errors and an entry title.
 
-
-async def _validate_lights(
-    hass: HomeAssistant, host: str, port: int, token: str
-) -> dict[str, str]:
+    An app that does not answer is an error when its settings are new, so a typo
+    or a firewall shows up here. Settings that already worked may be offline.
+    """
     session = async_get_clientsession(hass)
-    api = RgbjunkieApi(host=host, port=port, token=token, session=session)
-    status = await api.get_status()
-    name = str(status.get("pcName") or "").strip() or DEFAULT_NAME
-    return {"title": name}
-
-
-async def _validate(
-    hass: HomeAssistant, host: str, port: int, token: str
-) -> dict[str, Any]:
-    """Validate Lights3D and/or HUD. Token is required only for Lights3D."""
-    token = token.strip()
-    lights_ok = False
-    title = DEFAULT_NAME
-    lights_error: Exception | None = None
-
-    if token:
+    apps = (
+        (RgbjunkieApi, CONF_PORT, CONF_TOKEN, "lights", DEFAULT_NAME),
+        (HudApi, CONF_HUD_PORT, CONF_HUD_TOKEN, "hud", DEFAULT_HUD_NAME),
+    )
+    errors: dict[str, str] = {}
+    offline: dict[str, str] = {}
+    title = ""
+    for client, port_key, token_key, app, fallback in apps:
+        if not data[token_key]:
+            continue
+        api = client(data[CONF_HOST], data[port_key], data[token_key], session)
         try:
-            info = await _validate_lights(hass, host, port, token)
+            status = await api.get_status()
         except RgbjunkieAuthError:
-            raise
-        except (RgbjunkieApiError, aiohttp.ClientError, TimeoutError) as err:
-            lights_error = err
+            errors[token_key] = f"invalid_auth_{app}"
+        except RgbjunkieApiError:
+            offline[token_key] = f"cannot_connect_{app}"
+            if any(data[k] != old.get(k) for k in (CONF_HOST, port_key, token_key)):
+                errors[token_key] = offline[token_key]
         else:
-            lights_ok = True
-            title = info["title"]
+            title = title or str(status.get("pcName") or "").strip() or fallback
 
-    session = async_get_clientsession(hass)
-    hud = await async_probe_hud(session, host)
-    hud_ok = hud is not None
-
-    if lights_ok:
-        return {
-            "title": title,
-            "lights_ok": True,
-            "hud_ok": hud_ok,
-            "unique_id": _unique_id(host, port, True),
-        }
-    if hud_ok:
-        return {
-            "title": DEFAULT_HUD_NAME,
-            "lights_ok": False,
-            "hud_ok": True,
-            "unique_id": _unique_id(host, port, False),
-        }
-    if lights_error is not None:
-        raise lights_error
-    raise RgbjunkieApiError("cannot_connect")
+    if not data[CONF_TOKEN] and not data[CONF_HUD_TOKEN]:
+        errors["base"] = "missing_token"
+    elif not title and not errors:
+        errors = offline
+    return errors, title
 
 
 class RgbjunkieConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow."""
 
     VERSION = 1
-    _reauth_entry: ConfigEntry | None = None
 
     def _host_configured(self, host: str, *, ignore_entry_id: str | None = None) -> bool:
-        for entry in self._async_current_entries():
-            if ignore_entry_id and entry.entry_id == ignore_entry_id:
-                continue
-            if str(entry.data.get(CONF_HOST) or "").strip() == host:
-                return True
-        return False
+        return any(
+            str(entry.data.get(CONF_HOST) or "").strip() == host
+            for entry in self._async_current_entries()
+            if entry.entry_id != ignore_entry_id
+        )
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            host = user_input[CONF_HOST].strip()
-            port = int(user_input.get(CONF_PORT) or DEFAULT_PORT)
-            token = str(user_input.get(CONF_TOKEN) or "").strip()
-            try:
-                info = await _validate(self.hass, host, port, token)
-            except RgbjunkieAuthError:
-                errors["base"] = "invalid_auth"
-            except (RgbjunkieApiError, aiohttp.ClientError, TimeoutError):
-                errors["base"] = "cannot_connect"
-            else:
-                unique_id = str(
-                    info.get("unique_id")
-                    or _unique_id(host, port, bool(info.get("lights_ok", bool(token))))
-                )
-                await self.async_set_unique_id(unique_id)
+            data = _entry_data(user_input)
+            if self._host_configured(data[CONF_HOST]):
+                return self.async_abort(reason="already_configured")
+            errors, title = await _check(self.hass, data, {})
+            if not errors:
+                port = data[CONF_PORT] if data[CONF_TOKEN] else data[CONF_HUD_PORT]
+                await self.async_set_unique_id(f"{data[CONF_HOST]}:{port}")
                 self._abort_if_unique_id_configured()
-                if self._host_configured(host):
-                    return self.async_abort(reason="already_configured")
-                return self.async_create_entry(
-                    title=info["title"],
-                    data=_entry_data(host, port, token),
-                )
+                return self.async_create_entry(title=title, data=data)
 
         return self.async_show_form(
-            step_id="user", data_schema=STEP_USER, errors=errors
+            step_id="user", data_schema=_schema(user_input or {}), errors=errors
         )
 
     async def async_step_reauth(
-        self, entry_data: dict[str, Any]
+        self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
-        """Start reauthentication when the token is rejected."""
-        self._reauth_entry = self.hass.config_entries.async_get_entry(
-            self.context["entry_id"]
-        )
+        """Start reauthentication when a token is rejected."""
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for a fresh token (and optional host/port)."""
-        errors: dict[str, str] = {}
-        entry = self._reauth_entry
+        """Ask for fresh tokens."""
+        entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
         if entry is None:
             return self.async_abort(reason="reauth_failed")
-
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str,
-                vol.Required(
-                    CONF_PORT, default=int(entry.data.get(CONF_PORT) or DEFAULT_PORT)
-                ): int,
-                vol.Required(CONF_TOKEN): str,
-            }
-        )
-
-        if user_input is not None:
-            host = user_input[CONF_HOST].strip()
-            port = int(user_input[CONF_PORT])
-            token = user_input[CONF_TOKEN].strip()
-            try:
-                info = await _validate_lights(self.hass, host, port, token)
-            except RgbjunkieAuthError:
-                errors["base"] = "invalid_auth"
-            except (RgbjunkieApiError, aiohttp.ClientError, TimeoutError):
-                errors["base"] = "cannot_connect"
-            else:
-                await self.async_set_unique_id(entry.unique_id or f"{host}:{port}")
-                self._abort_if_unique_id_mismatch(reason="wrong_account")
-                return self.async_update_reload_and_abort(
-                    entry,
-                    title=info["title"],
-                    data=_entry_data(host, port, token),
-                    reason="reauth_successful",
-                )
-
-        return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=schema,
-            errors=errors,
+        return await self._async_update(
+            entry, "reauth_confirm", "reauth_successful", user_input
         )
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Let the user change host, port, or token."""
-        errors: dict[str, str] = {}
-        entry = self._get_reconfigure_entry()
-
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str,
-                vol.Optional(
-                    CONF_PORT, default=int(entry.data.get(CONF_PORT) or DEFAULT_PORT)
-                ): int,
-                vol.Optional(
-                    CONF_TOKEN, default=str(entry.data.get(CONF_TOKEN) or "")
-                ): str,
-            }
+        """Change the host, or add or replace a token."""
+        return await self._async_update(
+            self._get_reconfigure_entry(),
+            "reconfigure",
+            "reconfigure_successful",
+            user_input,
         )
 
+    async def _async_update(
+        self,
+        entry: ConfigEntry,
+        step_id: str,
+        done: str,
+        user_input: dict[str, Any] | None,
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
-            host = user_input[CONF_HOST].strip()
-            port = int(user_input.get(CONF_PORT) or DEFAULT_PORT)
-            token = str(user_input.get(CONF_TOKEN) or "").strip()
-            try:
-                info = await _validate(self.hass, host, port, token)
-            except RgbjunkieAuthError:
-                errors["base"] = "invalid_auth"
-            except (RgbjunkieApiError, aiohttp.ClientError, TimeoutError):
-                errors["base"] = "cannot_connect"
-            else:
-                if self._host_configured(host, ignore_entry_id=entry.entry_id):
-                    return self.async_abort(reason="already_configured")
-                return self.async_update_reload_and_abort(
-                    entry,
-                    title=info["title"] if info.get("lights_ok") else entry.title,
-                    data=_entry_data(host, port, token),
-                    reason="reconfigure_successful",
-                )
+            data = _entry_data(user_input)
+            if self._host_configured(data[CONF_HOST], ignore_entry_id=entry.entry_id):
+                return self.async_abort(reason="already_configured")
+            errors, _title = await _check(self.hass, data, entry.data)
+            if not errors:
+                return self.async_update_reload_and_abort(entry, data=data, reason=done)
 
         return self.async_show_form(
-            step_id="reconfigure",
-            data_schema=schema,
-            errors=errors,
+            step_id=step_id, data_schema=_schema(user_input or entry.data), errors=errors
         )

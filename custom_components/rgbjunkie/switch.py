@@ -13,22 +13,9 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import RgbjunkieConfigEntry
 from .const import DOMAIN
 from .coordinator import RgbjunkieCoordinator
+from .entity import HudEntity
 
 PARALLEL_UPDATES = 0
-
-
-def _hud_device_info(
-    coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
-) -> DeviceInfo:
-    info = DeviceInfo(
-        identifiers={(DOMAIN, f"{entry.entry_id}:hud")},
-        name=coordinator.hud_name,
-        manufacturer="RGBJunkie",
-        model="Turzx Monitor HUD",
-    )
-    if coordinator.desk_present:
-        info["via_device"] = (DOMAIN, entry.entry_id)
-    return info
 
 
 async def async_setup_entry(
@@ -46,7 +33,7 @@ async def async_setup_entry(
             entities.append(PausedSwitch(coordinator, entry))
         if coordinator.hud_available and "hud_monitoring" not in known:
             known.add("hud_monitoring")
-            entities.append(HudMonitoringSwitch(coordinator, entry))
+            entities.append(HudMonitoringSwitch(coordinator, entry, "hud_monitoring"))
         if entities:
             async_add_entities(entities)
 
@@ -94,44 +81,17 @@ class PausedSwitch(CoordinatorEntity[RgbjunkieCoordinator], SwitchEntity):
         await self.coordinator.async_request_refresh()
 
 
-class HudMonitoringSwitch(CoordinatorEntity[RgbjunkieCoordinator], SwitchEntity):
-    """Start or stop HUD monitoring on the Turzx panels."""
+class HudMonitoringSwitch(HudEntity, SwitchEntity):
+    """Start or stop every HUD panel."""
 
-    _attr_has_entity_name = True
     _attr_name = "Monitoring"
     _attr_translation_key = "hud_monitoring"
-
-    def __init__(
-        self, coordinator: RgbjunkieCoordinator, entry: RgbjunkieConfigEntry
-    ) -> None:
-        super().__init__(coordinator)
-        self._entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_hud_monitoring"
-        self._attr_device_info = _hud_device_info(coordinator, entry)
-        self._update_from_coordinator()
-
-    @property
-    def available(self) -> bool:
-        return super().available and self.coordinator.hud_available
-
-    @callback
-    def _handle_coordinator_update(self) -> None:
-        self._update_from_coordinator()
-        super()._handle_coordinator_update()
 
     def _update_from_coordinator(self) -> None:
         self._attr_is_on = bool(self.coordinator.hud_status.get("monitoring"))
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        api = self.coordinator.hud_api
-        if api is None:
-            return
-        await api.set_monitoring(True)
-        await self.coordinator.async_request_refresh()
+        await self._send(self._api.set_lights(True))
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        api = self.coordinator.hud_api
-        if api is None:
-            return
-        await api.set_monitoring(False)
-        await self.coordinator.async_request_refresh()
+        await self._send(self._api.set_lights(False))

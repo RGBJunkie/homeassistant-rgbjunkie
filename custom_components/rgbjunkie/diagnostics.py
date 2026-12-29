@@ -9,9 +9,9 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 
 from . import RgbjunkieConfigEntry
-from .const import CONF_TOKEN
+from .const import CONF_HUD_PORT, CONF_HUD_TOKEN, CONF_TOKEN
 
-TO_REDACT = {CONF_TOKEN}
+TO_REDACT = {CONF_TOKEN, CONF_HUD_TOKEN}
 
 
 async def async_get_config_entry_diagnostics(
@@ -39,6 +39,8 @@ async def async_get_config_entry_diagnostics(
                 CONF_HOST: entry.data.get(CONF_HOST),
                 CONF_PORT: entry.data.get(CONF_PORT),
                 CONF_TOKEN: entry.data.get(CONF_TOKEN),
+                CONF_HUD_PORT: entry.data.get(CONF_HUD_PORT),
+                CONF_HUD_TOKEN: entry.data.get(CONF_HUD_TOKEN),
                 "title": entry.title,
                 "unique_id": entry.unique_id,
             },
@@ -65,20 +67,14 @@ async def async_get_config_entry_diagnostics(
         },
         "devices": devices,
         "hud": {
+            "configured": coordinator.hud_configured,
             "available": coordinator.hud_available,
-            "themeName": (coordinator.hud_status or {}).get("themeName"),
-            "sceneName": coordinator.hud_current_scene() or None,
-            "monitoring": (coordinator.hud_status or {}).get("monitoring"),
+            "version": coordinator.hud_status.get("version"),
+            "themeName": coordinator.hud_status.get("themeName"),
+            "sceneName": coordinator.hud_status.get("sceneName"),
+            "monitoring": coordinator.hud_status.get("monitoring"),
             "themes": len(coordinator.hud_themes),
             "scenes": len(coordinator.hud_scenes),
-            "devices": [
-                {
-                    "id": row.get("id"),
-                    "label": row.get("label"),
-                    "connected": row.get("connected"),
-                }
-                for row in coordinator.hud_devices
-                if isinstance(row, dict)
-            ],
+            "devices": coordinator.hud_devices,
         },
     }

@@ -23,5 +23,20 @@ try:
         """Enable loading custom_components/ in tests."""
         return None
 
+    @pytest.fixture(autouse=True)
+    def match_ports(monkeypatch: pytest.MonkeyPatch) -> None:
+        """Lights3D and HUD differ only by port, which the HTTP mock ignores."""
+        from pytest_homeassistant_custom_component.test_util.aiohttp import (
+            AiohttpClientMockResponse,
+        )
+        from yarl import URL
+
+        match = AiohttpClientMockResponse.match_request
+
+        def match_with_port(self, method, url, params=None):
+            return match(self, method, url, params) and URL(url).port == self._url.port
+
+        monkeypatch.setattr(AiohttpClientMockResponse, "match_request", match_with_port)
+
 except ImportError:
     pytest_plugins = ()

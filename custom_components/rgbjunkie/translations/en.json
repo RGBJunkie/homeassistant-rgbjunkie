@@ -3,42 +3,50 @@
     "step": {
       "user": {
         "title": "Connect to RGBJunkie",
-        "description": "Enter this PC's address. Add the Lights3D port and token if the Home Assistant bridge is on (Settings → Remote). Leave the token empty to set up Turzx Monitor HUD only.",
+        "description": "Enter the PC's IP address, then paste the token from Lights3D, HUD, or both. Each app has its own token in Settings → Remote. Leave a token empty if you do not use that app.",
         "data": {
-          "host": "Host",
-          "port": "Port",
-          "token": "Token"
+          "host": "PC address",
+          "token": "Lights3D token",
+          "hud_token": "HUD token",
+          "port": "Lights3D port",
+          "hud_port": "HUD port"
         }
       },
       "reauth_confirm": {
-        "title": "Reauthenticate Lights3D",
-        "description": "The bridge rejected the token. Copy a fresh one from Lights3D Settings → Remote.",
+        "title": "RGBJunkie needs a new token",
+        "description": "A token is missing or was rejected. Each app has its own token in Settings → Remote. Leave a token empty if you do not use that app.",
         "data": {
-          "host": "Host",
-          "port": "Port",
-          "token": "Token"
+          "host": "PC address",
+          "token": "Lights3D token",
+          "hud_token": "HUD token",
+          "port": "Lights3D port",
+          "hud_port": "HUD port"
         }
       },
       "reconfigure": {
         "title": "Reconfigure RGBJunkie",
-        "description": "Update the PC address. Lights3D port and token are only needed for desk control. Leave the token empty if this PC only runs HUD.",
+        "description": "Change the PC address, or add or replace a token. Each app has its own token in Settings → Remote. Leave a token empty if you do not use that app.",
         "data": {
-          "host": "Host",
-          "port": "Port",
-          "token": "Token"
+          "host": "PC address",
+          "token": "Lights3D token",
+          "hud_token": "HUD token",
+          "port": "Lights3D port",
+          "hud_port": "HUD port"
         }
       }
     },
     "error": {
-      "cannot_connect": "Could not reach Lights3D or HUD. Check the host, Lights3D bridge, and that HUD is running.",
-      "invalid_auth": "Token was rejected. Copy a fresh token from Lights3D Settings → Remote."
+      "missing_token": "Paste at least one token, from Lights3D or HUD.",
+      "invalid_auth_lights": "Lights3D rejected this token. Copy it again from Lights3D Settings → Remote.",
+      "invalid_auth_hud": "HUD rejected this token. Copy it again from HUD Settings → Remote.",
+      "cannot_connect_lights": "Lights3D did not answer. Check the address, that Lights3D is running, and that Home Assistant is allowed in its Settings → Remote.",
+      "cannot_connect_hud": "HUD did not answer. Check the address, that HUD is running, and that Home Assistant is allowed in its Settings → Remote."
     },
     "abort": {
       "already_configured": "This PC is already configured.",
       "reauth_successful": "Reauthenticated successfully.",
       "reconfigure_successful": "Reconfigured successfully.",
-      "reauth_failed": "Could not find the integration entry to reauthenticate.",
-      "wrong_account": "Those settings belong to a different Lights3D bridge."
+      "reauth_failed": "Could not find the integration entry to reauthenticate."
     }
   },
   "entity": {

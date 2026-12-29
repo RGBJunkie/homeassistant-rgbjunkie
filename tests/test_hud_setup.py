@@ -1,30 +1,34 @@
-"""Home Assistant setup exposes Turzx Monitor HUD entities."""
+"""One entry reads Lights3D and HUD, and each keeps working without the other."""
 
 from __future__ import annotations
+
+import json
 
 import aiohttp
 import pytest
 
 pytest.importorskip("pytest_homeassistant_custom_component")
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.rgbjunkie.const import CONF_TOKEN, DOMAIN
+from custom_components.rgbjunkie.const import CONF_HUD_TOKEN, CONF_TOKEN, DOMAIN
+from custom_components.rgbjunkie.diagnostics import async_get_config_entry_diagnostics
 
 pytestmark = pytest.mark.asyncio
+
+LIGHTS = "http://127.0.0.1:14224"
+HUD = "http://127.0.0.1:14225"
 
 LIGHTS_STATUS = {
     "pcName": "THE_BEAST",
     "lightsOff": False,
     "brightnessPercent": 80,
-    "paused": False,
     "sceneName": "Night",
     "effectName": "Waves",
-    "devicesOnline": 1,
-    "devicesTotal": 1,
-    "effectFps": 30,
     "devices": [
         {
             "id": "dev1",
@@ -35,168 +39,205 @@ LIGHTS_STATUS = {
         }
     ],
 }
+HUD_STATUS = {
+    "alive": True,
+    "product": "hud",
+    "pcName": "THE_BEAST",
+    "themeName": "Rogue",
+    "sceneName": "Desk Scene",
+    "brightnessPercent": 60,
+    "monitoring": True,
+    "devicesOnline": 2,
+    "devices": [
+        {
+            "id": "serial:COM14",
+            "name": "Five Panel",
+            "brightnessPercent": 40,
+            "themeName": "Rogue",
+            "on": True,
+            "canRestart": True,
+        },
+        {
+            "id": "usb:1cbe:21:abc",
+            "name": "Round Panel",
+            "brightnessPercent": 80,
+            "themeName": "Dial",
+            "on": False,
+            "canRestart": False,
+        },
+    ],
+}
 
 
-def _mock_lights(aioclient_mock) -> None:
-    aioclient_mock.get("http://127.0.0.1:14224/ha/status", json=LIGHTS_STATUS)
-    aioclient_mock.get(
-        "http://127.0.0.1:14224/ha/catalog/effects",
+def _mock_lights(mock) -> None:
+    mock.get(f"{LIGHTS}/ha/status", json=LIGHTS_STATUS)
+    mock.get(
+        f"{LIGHTS}/ha/catalog/effects",
         json={"effects": [{"id": "waves", "name": "Waves"}]},
     )
-    aioclient_mock.get(
-        "http://127.0.0.1:14224/ha/catalog/scenes",
-        json={"scenes": [{"name": "Night"}]},
-    )
+    mock.get(f"{LIGHTS}/ha/catalog/scenes", json={"scenes": [{"name": "Night"}]})
 
 
-def _mock_hud(aioclient_mock) -> None:
-    aioclient_mock.get(
-        "http://127.0.0.1:14222/status",
+def _mock_hud(mock) -> None:
+    mock.get(f"{HUD}/ha/status", json=HUD_STATUS)
+    mock.get(
+        f"{HUD}/ha/catalog/themes",
         json={
-            "alive": True,
-            "themeName": "Rogue",
-            "sceneName": "desk-scene",
-            "monitoring": True,
+            "themes": [
+                {"id": "rogue", "name": "Rogue", "deviceIds": ["serial:COM14"]},
+                {"id": "rogue-b", "name": "Rogue", "deviceIds": []},
+                {"id": "dial", "name": "Dial", "deviceIds": ["usb:1cbe:21:abc"]},
+            ]
         },
     )
-    aioclient_mock.get(
-        "http://127.0.0.1:14222/catalog/themes",
-        json=[{"id": "rogue", "name": "Rogue"}],
-    )
-    aioclient_mock.get(
-        "http://127.0.0.1:14222/catalog/scenes",
-        json=[{"id": "desk-scene", "name": "Desk Scene"}],
-    )
-    aioclient_mock.get(
-        "http://127.0.0.1:14222/devices",
-        json=[
-            {"id": "serial:COM14", "label": '5" Panel', "connected": True},
-            {"id": "usb:1cbe:21:abc", "label": '8.8" Panel', "connected": True},
-        ],
+    mock.get(
+        f"{HUD}/ha/catalog/scenes",
+        json={"scenes": [{"id": "desk-scene", "name": "Desk Scene"}]},
     )
 
 
-async def _setup_entry(hass: HomeAssistant) -> MockConfigEntry:
+async def _setup(hass: HomeAssistant, token="secret", hud_token="hudsecret"):
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="THE_BEAST",
-        data={CONF_HOST: "127.0.0.1", CONF_PORT: 14224, CONF_TOKEN: "secret"},
+        data={
+            CONF_HOST: "127.0.0.1",
+            CONF_PORT: 14224,
+            CONF_TOKEN: token,
+            CONF_HUD_TOKEN: hud_token,
+        },
         unique_id="127.0.0.1:14224",
     )
     entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
 
 
-async def test_hud_entities_created(hass: HomeAssistant, aioclient_mock) -> None:
+def _posts(mock) -> list[tuple[str, dict]]:
+    return [(url.path, body) for method, url, body, _ in mock.mock_calls if method == "POST"]
+
+
+async def test_one_entry_reads_both(hass: HomeAssistant, aioclient_mock) -> None:
     _mock_lights(aioclient_mock)
     _mock_hud(aioclient_mock)
-    entry = await _setup_entry(hass)
+    entry = await _setup(hass)
+    assert entry.state is ConfigEntryState.LOADED
 
-    hud_light = hass.states.get("light.the_beast_hud")
-    assert hud_light is not None
-    assert hud_light.state == "on"
-
+    assert hass.states.get("light.the_beast").state == "on"
+    hud = hass.states.get("light.the_beast_hud")
+    assert hud.state == "on"
+    assert hud.attributes["brightness"] == 153  # HUD's real 60 percent
     theme = hass.states.get("select.the_beast_hud_theme")
-    assert theme is not None
     assert theme.state == "Rogue"
-
-    scene = hass.states.get("select.the_beast_hud_scene")
-    assert scene is not None
-    assert scene.state == "Desk Scene"
-
-    monitoring = hass.states.get("switch.the_beast_hud_monitoring")
-    assert monitoring is not None
-    assert monitoring.state == "on"
-
-    theme_sensor = hass.states.get("sensor.the_beast_hud_theme")
-    assert theme_sensor is not None
-    assert theme_sensor.state == "Rogue"
-
+    assert theme.attributes["options"] == ["Rogue", "Dial"]
+    assert hass.states.get("select.the_beast_hud_scene").state == "Desk Scene"
+    assert hass.states.get("switch.the_beast_hud_monitoring").state == "on"
+    assert hass.states.get("sensor.the_beast_hud_panels_online").state == "2"
     assert hass.states.get("button.the_beast_hud_next_theme") is not None
-    assert hass.states.get("button.5_panel_restart_panel") is not None
-    assert hass.states.get("button.8_8_panel_restart_panel") is None
 
-    assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    panel = hass.states.get("light.five_panel")
+    assert panel.state == "on"
+    assert panel.attributes["brightness"] == 102
+    assert hass.states.get("light.round_panel").state == "off"
+    assert hass.states.get("select.round_panel_theme").attributes["options"] == ["Dial"]
+    assert hass.states.get("button.five_panel_restart_panel") is not None
+    assert hass.states.get("button.round_panel_restart_panel") is None
 
 
-async def test_lights_setup_when_hud_is_down(
-    hass: HomeAssistant, aioclient_mock
-) -> None:
+async def test_commands_reach_hud(hass: HomeAssistant, aioclient_mock) -> None:
     _mock_lights(aioclient_mock)
-    aioclient_mock.get(
-        "http://127.0.0.1:14222/status",
-        exc=aiohttp.ClientConnectionError("hud down"),
-    )
-    entry = await _setup_entry(hass)
-
-    assert hass.states.get("light.the_beast") is not None
-    assert hass.states.get("light.the_beast_hud") is None
-    assert hass.states.get("select.the_beast_hud_theme") is None
-
-    assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
-
-
-async def test_hud_setup_when_lights_are_down(
-    hass: HomeAssistant, aioclient_mock
-) -> None:
-    aioclient_mock.get(
-        "http://127.0.0.1:14224/ha/status",
-        exc=aiohttp.ClientConnectionError("lights down"),
-    )
     _mock_hud(aioclient_mock)
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="RGBJunkie HUD",
-        data={CONF_HOST: "127.0.0.1", CONF_PORT: 14224, CONF_TOKEN: "secret"},
-        unique_id="127.0.0.1:14224",
-    )
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await _setup(hass)
+    for path in ("lights", "brightness", "device/lights", "device/brightness", "device/theme"):
+        aioclient_mock.post(f"{HUD}/ha/{path}", json={"ok": True})
 
-    hud_light = hass.states.get("light.rgbjunkie_hud")
-    assert hud_light is not None
-    assert hud_light.state == "on"
-    assert hass.states.get("select.rgbjunkie_hud_theme") is not None
-    assert hass.states.get("switch.rgbjunkie_hud_monitoring") is not None
-    assert hass.states.get("light.rgbjunkie_desk") is None
+    async def call(domain: str, service: str, entity: str, **data) -> None:
+        await hass.services.async_call(
+            domain, service, {"entity_id": entity, **data}, blocking=True
+        )
+
+    await call("light", "turn_on", "light.the_beast_hud", brightness_pct=50)
+    await call("light", "turn_off", "light.the_beast_hud")
+    await call("light", "turn_on", "light.round_panel", brightness_pct=20)
+    await call("select", "select_option", "select.five_panel_theme", option="Rogue")
+    assert _posts(aioclient_mock) == [
+        ("/ha/brightness", {"percent": 50}),
+        ("/ha/lights", {"on": True}),
+        ("/ha/lights", {"on": False}),
+        ("/ha/device/brightness", {"deviceId": "usb:1cbe:21:abc", "percent": 20}),
+        ("/ha/device/lights", {"deviceId": "usb:1cbe:21:abc", "on": True}),
+        ("/ha/device/theme", {"deviceId": "serial:COM14", "themeId": "rogue"}),
+    ]
+
+
+async def test_hud_error_reaches_the_user(hass: HomeAssistant, aioclient_mock) -> None:
+    _mock_hud(aioclient_mock)
+    await _setup(hass, token="")
+    aioclient_mock.post(
+        f"{HUD}/ha/brightness",
+        status=400,
+        json={"ok": False, "error": "No panel is connected."},
+    )
+    with pytest.raises(HomeAssistantError, match="No panel is connected"):
+        await hass.services.async_call(
+            "light",
+            "turn_on",
+            {"entity_id": "light.the_beast_hud", "brightness_pct": 50},
+            blocking=True,
+        )
+
+
+async def test_lights_without_hud(hass: HomeAssistant, aioclient_mock) -> None:
+    _mock_lights(aioclient_mock)
+    aioclient_mock.get(f"{HUD}/ha/status", exc=aiohttp.ClientConnectionError("down"))
+    await _setup(hass)
+    assert hass.states.get("light.the_beast").state == "on"
+    assert hass.states.get("light.the_beast_hud") is None
+
+
+async def test_hud_without_lights(hass: HomeAssistant, aioclient_mock) -> None:
+    aioclient_mock.get(f"{LIGHTS}/ha/status", exc=aiohttp.ClientConnectionError("down"))
+    _mock_hud(aioclient_mock)
+    await _setup(hass)
+    assert hass.states.get("light.the_beast_hud").state == "on"
     assert hass.states.get("light.the_beast") is None
 
-    assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
 
-
-async def test_hud_only_setup_without_token(
+async def test_old_lights_entry_never_calls_hud(
     hass: HomeAssistant, aioclient_mock
 ) -> None:
+    _mock_lights(aioclient_mock)
+    entry = await _setup(hass, hud_token="")
+    assert entry.state is ConfigEntryState.LOADED
+    assert all(url.port == 14224 for _, url, _, _ in aioclient_mock.mock_calls)
+
+
+async def test_bad_hud_token_asks_once_and_keeps_lights(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    _mock_lights(aioclient_mock)
+    aioclient_mock.get(f"{HUD}/ha/status", status=401)
+    entry = await _setup(hass)
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("light.the_beast").state == "on"
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
+
+
+async def test_entry_without_tokens_asks_for_one(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    entry = await _setup(hass, token="", hud_token="")
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert len(hass.config_entries.flow.async_progress()) == 1
+
+
+async def test_diagnostics_hide_both_tokens(hass: HomeAssistant, aioclient_mock) -> None:
+    _mock_lights(aioclient_mock)
     _mock_hud(aioclient_mock)
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="RGBJunkie HUD",
-        data={CONF_HOST: "127.0.0.1", CONF_PORT: 14224, CONF_TOKEN: ""},
-        unique_id="127.0.0.1:14222",
-    )
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-
-    hud_light = hass.states.get("light.rgbjunkie_hud")
-    assert hud_light is not None
-    assert hud_light.state == "on"
-    theme = hass.states.get("select.rgbjunkie_hud_theme")
-    assert theme is not None
-    assert theme.state == "Rogue"
-    scene = hass.states.get("select.rgbjunkie_hud_scene")
-    assert scene is not None
-    assert scene.state == "Desk Scene"
-    monitoring = hass.states.get("switch.rgbjunkie_hud_monitoring")
-    assert monitoring is not None
-    assert monitoring.state == "on"
-    assert hass.states.get("light.rgbjunkie_desk") is None
-
-    assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    entry = await _setup(hass)
+    text = json.dumps(await async_get_config_entry_diagnostics(hass, entry))
+    assert "secret" not in text
+    assert "Five Panel" in text
