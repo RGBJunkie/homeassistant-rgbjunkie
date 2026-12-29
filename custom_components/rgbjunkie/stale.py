@@ -4,6 +4,8 @@ A missing device is usually just off or unplugged, so it stays until someone
 deletes it. The exception is a controller that got a new id: a WLED controller at
 a new address, or a USB controller that Lights3D now tells apart by its serial.
 Home Assistant would show it as a second device and leave the first one dead.
+Lights3D sends which old id is which device now. Versions before that do not, so
+for those the name has to tell.
 """
 
 from __future__ import annotations
@@ -96,9 +98,7 @@ def _find_copies(old: dict[str, str], live: dict[str, str]) -> dict[str, str]:
             # Another serial is another controller.
             if not kind or serial:
                 continue
-            twins = {
-                i: n for i, n in (old | live).items() if _split_usb(i)[0] == kind
-            }
+            twins = {i: n for i, n in (old | live).items() if _split_usb(i)[0] == kind}
             if len(twins) > 2 and _is_numbered(name, twins.values()):
                 continue
             same = [
@@ -116,28 +116,19 @@ def _is_numbered(name: str, names: Iterable[str]) -> bool:
     )
 
 
-@callback
-def async_join_copies(
-    hass: HomeAssistant,
-    entry: ConfigEntry,
-    coordinator: RgbjunkieCoordinator,
-    *,
-    running: bool = False,
-) -> set[str]:
-    """Keep one device per controller when the app gives it a new id.
+def _moved_id(moves: dict[str, str], app_id: str) -> str:
+    """Look up an id Lights3D gave away. The list has whole ids, or the part after
+    the `@` when only that changed."""
+    if new_id := moves.get(app_id):
+        return new_id
+    kind, _, signature = app_id.partition("@")
+    new_signature = moves.get(signature)
+    return f"{kind}@{new_signature}" if new_signature else ""
 
-    Returns the new ids that took over an old device and its entities. While the
-    entities are running, a new id that already has a device waits for the next
-    start.
-    """
-    live = {
-        app_id: _name(row.get("name"))
-        for row in coordinator.devices
-        if (app_id := str(row.get("id") or "").strip())
-    }
-    if not live:
-        return set()
-    registered = {
+
+def _registered(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, dr.DeviceEntry]:
+    """Return the Lights3D devices in the registry by their id."""
+    return {
         app_id: device
         for device in dr.async_entries_for_config_entry(
             dr.async_get(hass), entry.entry_id
@@ -146,15 +137,44 @@ def async_join_copies(
         and app_id != HUD
         and not app_id.startswith(f"{HUD}:")
     }
-    gone = {i: _name(d.name) for i, d in registered.items() if i not in live}
-    copies: dict[str, list[str]] = {}
-    for old_id, new_id in _find_copies(gone, live).items():
-        if not (running and new_id in registered):
-            copies.setdefault(new_id, []).append(old_id)
 
-    moved: set[str] = set()
+
+@callback
+def async_find_moved(
+    hass: HomeAssistant, entry: ConfigEntry, coordinator: RgbjunkieCoordinator
+) -> dict[str, list[str]]:
+    """Return the old ids in the registry for every device that has a new one."""
+    live = {
+        app_id: _name(row.get("name"))
+        for row in coordinator.devices
+        if (app_id := str(row.get("id") or "").strip())
+    }
+    if not live:
+        return {}
+    registered = _registered(hass, entry)
+    gone = {i: _name(d.name) for i, d in registered.items() if i not in live}
+    found = _find_copies(gone, live)
+    moves = coordinator.moved_devices
+    found |= {i: new_id for i in gone if (new_id := _moved_id(moves, i))}
+    copies: dict[str, list[str]] = {}
+    for old_id, new_id in found.items():
+        # The new id can be an old one too, when only its name tells.
+        copies.setdefault(found.get(new_id, new_id), []).append(old_id)
+    return copies
+
+
+@callback
+def async_join_copies(
+    hass: HomeAssistant, entry: ConfigEntry, coordinator: RgbjunkieCoordinator
+) -> None:
+    """Keep one device per controller when the app gives it a new id.
+
+    Only while the entities are not running: they hold on to the id they have.
+    """
+    copies = async_find_moved(hass, entry, coordinator)
+    registered = _registered(hass, entry)
     for new_id, ids in copies.items():
-        if new_id in registered:
+        if new_id in registered and new_id not in ids:
             ids.append(new_id)
         # The one with an area or a name is the one people set up. After that,
         # the oldest is the one their dashboards and automations use.
@@ -168,8 +188,6 @@ def async_join_copies(
         _async_remove_extra(hass, registered[keep], [registered[i] for i in extra])
         if keep != new_id:
             _async_change_id(hass, entry, registered[keep], keep, new_id)
-            moved.add(new_id)
-    return moved
 
 
 @callback

@@ -66,6 +66,7 @@ async def async_get_config_entry_diagnostics(
             "scenes": len(coordinator.scenes),
         },
         "devices": devices,
+        "movedDevices": coordinator.moved_devices,
         "hud": {
             "configured": coordinator.hud_configured,
             "available": coordinator.hud_available,

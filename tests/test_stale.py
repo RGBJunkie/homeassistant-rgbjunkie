@@ -36,9 +36,12 @@ def _wled(device_id: str, name: str = "Skadis Wall") -> dict:
     return {**STRIP, "id": device_id, "name": name}
 
 
-def _list_devices(mock, *devices: dict) -> None:
+def _list_devices(mock, *devices: dict, moved: dict[str, str] | None = None) -> None:
+    status = {**LIGHTS_STATUS, "devices": list(devices)}
+    if moved is not None:
+        status["movedDevices"] = moved
     mock.clear_requests()
-    mock.get(f"{LIGHTS}/ha/status", json={**LIGHTS_STATUS, "devices": list(devices)})
+    mock.get(f"{LIGHTS}/ha/status", json=status)
     _mock_lights(mock)
     _mock_hud(mock)
 
@@ -127,7 +130,11 @@ def _add_old_copy(hass: HomeAssistant, entry, device_id: str, name: str) -> str:
     ("old", "new", "name"),
     [
         ("asrock@usb:26ce:01a2", "asrock@usb:26ce:01a2:A02019100900", "ASRock"),
-        ("nollie@serial:3a59:2a32:COM20", "nollie@serial:3a59:2a32:F22763", "Nollie 32"),
+        (
+            "nollie@serial:3a59:2a32:COM20",
+            "nollie@serial:3a59:2a32:F22763",
+            "Nollie 32",
+        ),
         ("mouse@docked:usb:1532:00f1", "mouse@docked:usb:1532:00f1:6326", "Basilisk"),
         (OLD, NEW, "Skadis Wall"),
     ],
@@ -142,12 +149,8 @@ async def test_second_copy_joins_the_one_that_was_set_up(
     kept = _add_old_copy(hass, entry, old, name)
     dr.async_get(hass).async_update_device(kept, area_id=area)
 
-    # Not while the entities are running.
+    # No restart needed.
     await _refresh(hass, entry)
-    assert _device(hass, entry, old) is not None
-
-    await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
     assert _device(hass, entry, old) is None
     device = _device(hass, entry, new)
     assert (device.id, device.area_id) == (kept, area)
@@ -194,6 +197,78 @@ async def test_identical_controllers_need_their_own_name(
     assert _device(hass, entry, f"{prism}#1") is None
     for kept in ("", "#2", ":4E9C23", ":56A522", ":878C23"):
         assert _device(hass, entry, f"{prism}{kept}") is not None
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "moved"),
+    [
+        (
+            "nollie.32-nos@usb:16d5:2a32",
+            "nollie.32-fw3@serial:3a59:2a32:F227",
+            {"nollie.32-nos@usb:16d5:2a32": "nollie.32-fw3@serial:3a59:2a32:F227"},
+        ),
+        (
+            "prism.mini@usb:16d0:1407#2",
+            "prism.mini@usb:16d0:1407:878C23",
+            {"usb:16d0:1407#2": "usb:16d0:1407:878C23"},
+        ),
+        (OLD, NEW, {OLD: NEW}),
+        (
+            "govee.lan@govee:1.1.1.1",
+            "govee.lan@govee:1.1.1.2",
+            {"govee:1.1.1.1": "govee:1.1.1.2"},
+        ),
+    ],
+)
+async def test_lights3d_says_which_device_it_is(
+    hass: HomeAssistant, aioclient_mock, old: str, new: str, moved: dict
+) -> None:
+    """The name changed too, so only the list can tell."""
+    _list_devices(aioclient_mock, _usb(old, "Before"), moved={})
+    entry = await _setup(hass)
+    before = _device(hass, entry, old)
+    _list_devices(aioclient_mock, _usb(new, "After"), moved=moved)
+    await _refresh(hass, entry)
+    assert _device(hass, entry, old) is None
+    assert _device(hass, entry, new).id == before.id
+    assert hass.states.get("light.before_brightness").state == "on"
+    assert hass.states.get("light.after_brightness") is None
+
+
+async def test_copies_of_an_unplugged_device_become_one(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    prism = "prism.mini@usb:16d0:1407"
+    moved = {"usb:16d0:1407": "usb:16d0:1407:4E9C23"}
+    _list_devices(aioclient_mock, STRIP, moved={})
+    entry = await _setup(hass)
+    area = ar.async_get(hass).async_create("PC").id
+    kept = _add_old_copy(hass, entry, prism, "RGBJunkie")
+    dr.async_get(hass).async_update_device(kept, area_id=area)
+    _add_old_copy(hass, entry, f"{prism}:4E9C23", "RGBJunkie")
+
+    _list_devices(aioclient_mock, STRIP, moved=moved)
+    await _refresh(hass, entry)
+    assert _device(hass, entry, prism) is None
+    assert _device(hass, entry, f"{prism}:4E9C23").id == kept
+
+    # Plugged in again.
+    row = _usb(f"{prism}:4E9C23", "RGBJunkie")
+    _list_devices(aioclient_mock, STRIP, row, moved=moved)
+    await _refresh(hass, entry)
+    assert hass.states.get("light.old_rgbjunkie_light").state == "on"
+
+
+async def test_an_old_id_that_is_in_use_stays(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    _list_devices(
+        aioclient_mock, _wled(OLD, "One"), _wled(NEW, "Two"), moved={OLD: NEW}
+    )
+    entry = await _setup(hass)
+    await _refresh(hass, entry)
+    assert hass.states.get("light.one_brightness").state == "on"
+    assert hass.states.get("light.two_brightness").state == "on"
 
 
 @pytest.mark.parametrize(
