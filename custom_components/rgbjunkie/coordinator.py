@@ -56,6 +56,8 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.hud_status: dict[str, Any] = {}
         self.hud_themes: list[dict[str, Any]] = []
         self.hud_scenes: list[dict[str, Any]] = []
+        # Devices that wait for a reload before they get entities.
+        self.held_devices: set[str] = set()
         self._catalog_ticks = 0
         self._hud_catalog_ticks = 0
         self._lights_available = False
@@ -230,7 +232,9 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self._lights_available:
             return []
         rows = (self.data or {}).get("devices")
-        return rows if isinstance(rows, list) else []
+        if not isinstance(rows, list):
+            return []
+        return [row for row in rows if row.get("id") not in self.held_devices]
 
     def effect_names(self) -> list[str]:
         return [

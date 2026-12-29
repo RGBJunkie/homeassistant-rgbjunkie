@@ -8,6 +8,7 @@ Control Lights3D and HUD from Home Assistant. Each app runs a small LAN bridge w
 - **Each device**: one HA device per online controller, with brightness and an effect select (including **Use desk effect**).
 - **HUD**: one HA device for all panels, plus one for each panel, with on/off and brightness. Pick themes on each panel, and scenes on the HUD device.
 - **Pictures**: galleries of effects, scenes, and themes where you tap one to use it, plus the picture of what is showing now. Needs Lights3D 0.2.37 and HUD 0.3.36, or newer.
+- **Dashboard cards**: **RGBJunkie** controls a desk, device, or panel, and **RGBJunkie Gallery** shows its effects, scenes, or themes as pictures you can tap. Edit a dashboard, choose **Add card**, and search for RGBJunkie.
 
 Use either app alone, or both. If one goes away, the other keeps working.
 

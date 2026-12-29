@@ -14,6 +14,7 @@ Lights3D and HUD each have a Home Assistant bridge with its own token. One RGBJu
 - **Each controller** as its own device: brightness + effect (including **Use desk effect**)
 - **HUD** as one device: every panel on/off, brightness, scene, next/previous
 - **Each HUD panel** as its own device: on/off, brightness, theme, and restart on serial panels
+- **Two dashboard cards**: one to control a desk, device, or panel, and one with your effects, scenes, or themes as pictures
 
 Use Lights3D, HUD, or both. If one is closed, the other keeps working.
 
@@ -71,6 +72,29 @@ State refreshes about every 2 seconds. Lists of scenes, effects, and themes come
 
 A HUD theme is drawn for one screen shape, so you pick themes on each panel. To change every panel at once, use a scene. Next/Previous theme moves each panel to the next theme that fits it.
 
+## Dashboard cards
+
+Two cards come with the integration, so there is nothing else to install. Edit a dashboard, choose **Add card**, and search for **RGBJunkie**.
+
+- **RGBJunkie**: the picture of what is on now, with power, brightness, next/previous, and lists to pick an effect, scene, or theme. **Browse** opens the pictures inside the card.
+- **RGBJunkie Gallery**: your effects, scenes, or themes as pictures, right on the dashboard. Tap one to use it.
+
+Each card shows one thing: the desk, one Lights3D device, HUD, or one HUD panel. Pick which one in the card's settings. The gallery can also show only effects or only scenes, with small or large pictures.
+
+If a card is missing after an update, restart Home Assistant and refresh the page. In the phone app, close the app and open it again.
+
+In YAML, `device` is the ID at the end of the address of the device's page:
+
+```yaml
+type: custom:rgbjunkie-gallery-card # or custom:rgbjunkie-card
+device: 0123456789abcdef0123456789abcdef
+name: My desk # optional
+show: scene # optional, gallery only: effect, scene, or theme
+size: large # optional, gallery only
+```
+
+The cards need the same app versions as the pictures below. With an older app they show names instead of pictures.
+
 ## Pictures
 
 Pictures need **Lights3D 0.2.37** and **HUD 0.3.36**, or newer. With an older app, everything else keeps working and the pictures are not listed.
@@ -96,6 +120,8 @@ data:
 - **Lights3D or HUD did not answer**: the app is closed, its Home Assistant switch is off, the IP is wrong, or a firewall blocks TCP `14224` (Lights3D) or `14225` (HUD)
 - **Token rejected**: copy a fresh token from **Settings → Remote** in that app and use **Reconfigure**
 - **Empty scene/effect lists**: wait a few seconds after the app finishes loading
+- **A device is unavailable, or Home Assistant says an entity is no longer provided**: Lights3D or HUD does not list that device now. It may be off or unplugged. If it is gone for good, open its device page and choose **⋮ → Delete**. A WLED controller that gets a new IP address keeps its entities, as long as it has its own name in Lights3D
+- **A device is listed twice, and one copy is dead**: an older version did this when Lights3D gave the device a new ID. Update the integration and restart Home Assistant, and the two become one again with its area and entity names. Identical controllers are only joined when you gave them a name in Lights3D. Delete the dead copy of any others
 - **Off then on jumps to a low brightness**: fixed in current builds; update Lights3D and this integration
 
 More detail: [INFO.md](INFO.md)
