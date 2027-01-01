@@ -6,10 +6,10 @@
   "codeowners": ["@RGBJunkie"],
   "config_flow": true,
   "dependencies": ["http"],
-  "documentation": "https://github.com/RGBJunkie/homeassistant-rgbjunkie",
+  "documentation": "https://www.rgbjunkie.com/RGBJunkieHomeAssistant/",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/RGBJunkie/homeassistant-rgbjunkie/issues",
   "requirements": [],
-  "version": "0.9.0"
+  "version": "0.9.1"
 }

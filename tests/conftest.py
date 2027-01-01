@@ -24,6 +24,13 @@ try:
         return None
 
     @pytest.fixture(autouse=True)
+    def fast_auth_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+        """Keep rejected-token retries from slowing the suite."""
+        monkeypatch.setattr(
+            "custom_components.rgbjunkie.coordinator.AUTH_RETRY_DELAY_SECONDS", 0
+        )
+
+    @pytest.fixture(autouse=True)
     def match_ports(monkeypatch: pytest.MonkeyPatch) -> None:
         """Lights3D and HUD differ only by port, which the HTTP mock ignores."""
         from pytest_homeassistant_custom_component.test_util.aiohttp import (

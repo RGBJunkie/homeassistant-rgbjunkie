@@ -15,6 +15,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMockResponse,
+)
+from yarl import URL
 
 from custom_components.rgbjunkie import RETIRED_HUD_ENTITIES
 from custom_components.rgbjunkie.const import CONF_HUD_TOKEN, CONF_TOKEN, DOMAIN
@@ -252,6 +256,59 @@ async def test_bad_hud_token_asks_once_and_keeps_lights(
     assert hass.states.get("light.the_beast").state == "on"
     flows = hass.config_entries.flow.async_progress()
     assert [flow["context"]["source"] for flow in flows] == ["reauth"]
+
+
+async def test_one_rejected_hud_token_is_tried_again(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    """A single 401 while HUD starts is not a changed token."""
+    _mock_lights(aioclient_mock)
+    calls = {"n": 0}
+
+    async def hud_status(method, url, data):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return AiohttpClientMockResponse(method, URL(url), status=401)
+        return AiohttpClientMockResponse(method, URL(url), json=HUD_STATUS)
+
+    aioclient_mock.get(f"{HUD}/ha/status", side_effect=hud_status)
+    aioclient_mock.get(
+        f"{HUD}/ha/catalog/themes",
+        json={
+            "themes": [
+                {"id": "rogue", "name": "Rogue", "deviceIds": ["serial:COM14"]},
+                {"id": "dial", "name": "Dial", "deviceIds": ["usb:1cbe:21:abc"]},
+            ]
+        },
+    )
+    aioclient_mock.get(
+        f"{HUD}/ha/catalog/scenes",
+        json={"scenes": [{"id": "desk-scene", "name": "Desk Scene"}]},
+    )
+    entry = await _setup(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("light.the_beast_hud").state == "on"
+    assert hass.config_entries.flow.async_progress() == []
+
+
+async def test_reauth_goes_away_when_the_same_hud_token_works(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    _mock_lights(aioclient_mock)
+    aioclient_mock.get(f"{HUD}/ha/status", status=401)
+    entry = await _setup(hass)
+    await hass.async_block_till_done()
+    assert [flow["context"]["source"] for flow in hass.config_entries.flow.async_progress()] == [
+        "reauth"
+    ]
+
+    aioclient_mock.clear_requests()
+    _mock_lights(aioclient_mock)
+    _mock_hud(aioclient_mock)
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("light.the_beast_hud").state == "on"
+    assert hass.config_entries.flow.async_progress() == []
 
 
 async def test_entry_without_tokens_asks_for_one(

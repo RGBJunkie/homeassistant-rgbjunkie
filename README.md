@@ -2,6 +2,8 @@
 
 Control [RGBJunkie Lights3D](https://github.com/RGBJunkie/RGBJunkie-Layout3D) and RGBJunkie HUD from Home Assistant over your LAN.
 
+Setup guide: [rgbjunkie.com/RGBJunkieHomeAssistant](https://www.rgbjunkie.com/RGBJunkieHomeAssistant/)
+
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![Validate](https://github.com/RGBJunkie/homeassistant-rgbjunkie/actions/workflows/validate.yml/badge.svg)](https://github.com/RGBJunkie/homeassistant-rgbjunkie/actions/workflows/validate.yml)
 
@@ -138,6 +140,7 @@ data:
 
 - **Lights3D or HUD did not answer**: the app is closed, its Home Assistant switch is off, the IP is wrong, or a firewall blocks TCP `14224` (Lights3D) or `14225` (HUD)
 - **Token rejected**: copy a fresh token from **Settings → Remote** in that app and use **Reconfigure**
+- **Home Assistant asks for a new token, but the tokens are the same**: save the form. A brief rejection while Lights3D or HUD starts can leave that prompt up. Home Assistant tries the same tokens again before it asks
 - **Empty scene/effect lists**: wait a few seconds after the app finishes loading
 - **A device is unavailable, or Home Assistant says an entity is no longer provided**: Lights3D or HUD does not list that device now. It may be off or unplugged. If it is gone for good, open its device page and choose **⋮ → Delete**. A WLED controller that gets a new IP address keeps its entities, as long as it has its own name in Lights3D
 - **A device is listed twice, and one copy is dead**: an older version did this when Lights3D gave the device a new ID. Update both Lights3D and the integration, and the two become one again with its area and entity names. Lights3D now tells Home Assistant when an ID changes, so it does not happen again

@@ -14,6 +14,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import RgbjunkieApi, RgbjunkieApiError, RgbjunkieAuthError
 from .const import (
+    AUTH_RETRY_ATTEMPTS,
+    AUTH_RETRY_DELAY_SECONDS,
     DEFAULT_HUD_NAME,
     DOMAIN,
     HUD_SENSOR_TICKS,
@@ -143,7 +145,7 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         if self._lights_available or self.hud_available:
             if auth_error is None:
-                self._reauth_asked = False
+                self._async_clear_reauth()
             elif not self._reauth_asked:
                 # Keep the app that works running while asking for the other token.
                 self._reauth_asked = True
@@ -155,6 +157,32 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         raise UpdateFailed(
             "; ".join(str(err) for err in errors) or "Could not reach Lights3D or HUD"
         )
+
+    def _async_clear_reauth(self) -> None:
+        """Drop a leftover prompt once the same tokens work again."""
+        if not self._reauth_asked:
+            return
+        self._reauth_asked = False
+        for flow in self.hass.config_entries.flow.async_progress():
+            context = flow.get("context") or {}
+            if (
+                flow.get("handler") == DOMAIN
+                and context.get("source") == "reauth"
+                and context.get("entry_id") == self.entry.entry_id
+            ):
+                self.hass.config_entries.flow.async_abort(flow["flow_id"])
+
+    async def _retry_rejected_token(self, fetch) -> Any:
+        """Try the same token again before treating a 401 as a changed token."""
+        last_auth: RgbjunkieAuthError | None = None
+        for attempt in range(AUTH_RETRY_ATTEMPTS):
+            try:
+                return await fetch()
+            except RgbjunkieAuthError as err:
+                last_auth = err
+                if attempt + 1 < AUTH_RETRY_ATTEMPTS:
+                    await asyncio.sleep(AUTH_RETRY_DELAY_SECONDS)
+        raise last_auth or RgbjunkieAuthError("unauthorized")
 
     def _waiting(self, app: str) -> bool:
         return monotonic() < self._retry_at.get(app, 0)
@@ -173,7 +201,8 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._waiting("lights"):
             return last, RgbjunkieApiError("Lights3D did not answer")
         started = monotonic()
-        try:
+
+        async def fetch() -> dict[str, Any]:
             status = await self.api.get_status()
             self._catalog_ticks += 1
             # Refresh often until both catalogs arrive, then every ~30 s.
@@ -184,6 +213,10 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ):
                 self.effects = await self.api.get_effects() or self.effects
                 self.scenes = await self.api.get_scenes() or self.scenes
+            return status
+
+        try:
+            status = await self._retry_rejected_token(fetch)
         except RgbjunkieApiError as err:
             self._lights_available = False
             self._note_failure("lights", started)
@@ -197,12 +230,17 @@ class RgbjunkieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._waiting("hud"):
             return RgbjunkieApiError("HUD did not answer")
         started = monotonic()
-        try:
+
+        async def fetch() -> dict[str, Any]:
             status = await self.hud_api.get_status()
             self._hud_catalog_ticks += 1
             if not self.hud_themes or self._hud_catalog_ticks % 15 == 0:
                 self.hud_themes = await self.hud_api.get_themes() or self.hud_themes
                 self.hud_scenes = await self.hud_api.get_scenes()
+            return status
+
+        try:
+            status = await self._retry_rejected_token(fetch)
         except RgbjunkieApiError as err:
             self.hud_status = {}
             self.hud_sensors = {}

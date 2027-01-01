@@ -41,6 +41,7 @@ Manual: copy `custom_components/rgbjunkie` into Home Assistant’s `custom_compo
 - Per-device effects use the same scopes as Controllers / Effects in Lights3D.
 - Do not run another lighting app against the same hardware while Lights3D is driving it.
 - If the token changes, use **Reconfigure** on the integration (or accept the reauth prompt).
+- If Home Assistant asks for a new token and the tokens in the apps are the same, save the form. A brief rejection while an app starts can leave that prompt up.
 - To add HUD to an entry that already has Lights3D, use **Reconfigure** and paste the HUD token.
 - HUD needs version **0.3.36** or newer.
 

@@ -17,6 +17,10 @@ SCAN_INTERVAL_SECONDS = 2
 # When one app hangs instead of answering, wait this long before asking it again,
 # so it never slows down updates from the other one.
 SLOW_RETRY_SECONDS = 15
+# A bridge can answer 401 for a moment while the app is starting. Try the same
+# token again before asking Home Assistant for a new one.
+AUTH_RETRY_ATTEMPTS = 3
+AUTH_RETRY_DELAY_SECONDS = 0.5
 # Ask HUD for PC sensors every few status polls (about every 6 s). With no theme
 # showing sensors, HUD itself reads the hardware about every 5 s.
 HUD_SENSOR_TICKS = 3
