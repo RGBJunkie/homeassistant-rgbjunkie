@@ -146,6 +146,8 @@ data:
 - **A device is listed twice, and one copy is dead**: an older version did this when Lights3D gave the device a new ID. Update both Lights3D and the integration, and the two become one again with its area and entity names. Lights3D now tells Home Assistant when an ID changes, so it does not happen again
 - **Off then on jumps to a low brightness**: fixed in current builds; update Lights3D and this integration
 
+Once a day the integration tells rgbjunkie.com that this Home Assistant setup is using it. It sends a random id made on this install, the integration version, the Home Assistant version, and whether Lights3D, HUD, the dashboard cards, or HUD sensors are in use. No tokens, addresses, or names are sent.
+
 More detail: [INFO.md](INFO.md)
 
 ## Support

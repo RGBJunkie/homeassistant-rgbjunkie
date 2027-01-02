@@ -44,6 +44,7 @@ Manual: copy `custom_components/rgbjunkie` into Home Assistant’s `custom_compo
 - If Home Assistant asks for a new token and the tokens in the apps are the same, save the form. A brief rejection while an app starts can leave that prompt up.
 - To add HUD to an entry that already has Lights3D, use **Reconfigure** and paste the HUD token.
 - HUD needs version **0.3.36** or newer.
+- Once a day the integration sends rgbjunkie.com a random id for this install, plus the versions and which apps are in use. No tokens, addresses, or names.
 
 ## Diagnostics
 

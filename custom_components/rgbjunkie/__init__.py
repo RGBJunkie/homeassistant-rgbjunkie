@@ -12,6 +12,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .api import RgbjunkieApi
 from .cards import async_setup_cards
+from .checkin import async_setup_checkin
 from .const import (
     CONF_HUD_PORT,
     CONF_HUD_TOKEN,
@@ -92,6 +93,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RgbjunkieConfigEntry) ->
     entry.async_on_unload(coordinator.async_add_listener(_reload_when_moved))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+    await async_setup_checkin(hass)
     return True
 
 

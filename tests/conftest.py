@@ -31,6 +31,13 @@ try:
         )
 
     @pytest.fixture(autouse=True)
+    def mock_checkin(aioclient_mock) -> None:
+        """Keep the daily check-in off the real site during tests."""
+        from custom_components.rgbjunkie.checkin import CHECKIN_URL
+
+        aioclient_mock.post(CHECKIN_URL, json={"ok": True})
+
+    @pytest.fixture(autouse=True)
     def match_ports(monkeypatch: pytest.MonkeyPatch) -> None:
         """Lights3D and HUD differ only by port, which the HTTP mock ignores."""
         from pytest_homeassistant_custom_component.test_util.aiohttp import (

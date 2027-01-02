@@ -121,7 +121,11 @@ async def _setup(hass: HomeAssistant, token="secret", hud_token="hudsecret"):
 
 
 def _posts(mock) -> list[tuple[str, dict]]:
-    return [(url.path, body) for method, url, body, _ in mock.mock_calls if method == "POST"]
+    return [
+        (url.path, body)
+        for method, url, body, _ in mock.mock_calls
+        if method == "POST" and url.host != "www.rgbjunkie.com"
+    ]
 
 
 async def test_one_entry_reads_both(hass: HomeAssistant, aioclient_mock) -> None:
@@ -242,7 +246,11 @@ async def test_old_lights_entry_never_calls_hud(
     _mock_lights(aioclient_mock)
     entry = await _setup(hass, hud_token="")
     assert entry.state is ConfigEntryState.LOADED
-    assert all(url.port == 14224 for _, url, _, _ in aioclient_mock.mock_calls)
+    assert all(
+        url.port == 14224
+        for _, url, _, _ in aioclient_mock.mock_calls
+        if url.host != "www.rgbjunkie.com"
+    )
 
 
 async def test_bad_hud_token_asks_once_and_keeps_lights(
